@@ -1,0 +1,25 @@
+{
+  "brief": "User-supplied reference: two round eyes and one capsule-like line. Seek a simple assistant with a human/character impression. No enclosing head silhouette or AI spark.",
+  "reference": "User-provided clipboard image; geometric style reference.",
+  "ideas": [
+    "Vertical capsule beside eyes",
+    "Straight mouth under eyes",
+    "Curved smile under eyes",
+    "Diagonal line beside eyes",
+    "Upright torso below eyes",
+    "Short neutral mouth",
+    "Offset eyes with vertical line",
+    "Eyes above shallow arc"
+  ],
+  "selected": [
+    "Vertical capsule",
+    "Straight mouth",
+    "Curved smile"
+  ],
+  "tradeoffs": {
+    "a": "Closest to reference; elongated footprint is less efficient in a square toolbar icon.",
+    "b": "Reads as a neutral face; less expressive.",
+    "c": "Reads as friendly human face; generic smile convention needs further distinctive refinement if selected."
+  },
+  "status": "SVG exploration for user selection."
+}

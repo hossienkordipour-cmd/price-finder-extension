@@ -13,3 +13,9 @@ export const tutorialFiles = new Map([
   ['assets/character.png',path.join(sidebarRoot,'assets/logo-character.png')],
   ...['Regular','SemiBold','ExtraBold'].map(weight => [`assets/YekanBakhFaNum-${weight}.woff2`,path.join(sidebarRoot,`YekanBakhFaNum-${weight}.woff2`)]),
 ]);
+
+const contactRoot = fileURLToPath(new URL('../contact/', import.meta.url));
+export const contactFiles = new Map([
+  ...['index.html', 'styles.css', 'app.js'].map(name => [name, path.join(contactRoot, name)]),
+  ...[...tutorialFiles].filter(([name]) => /^assets\/(logo\.png|character\.png|YekanBakhFaNum-)/.test(name)),
+]);

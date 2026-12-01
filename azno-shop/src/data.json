@@ -1,0 +1,901 @@
+{
+  "trending": [
+    {
+      "id": "20383:198996",
+      "name": "YoungLA",
+      "image": "/assets/fbbf4c18-7168-4bcc-976c-5bb86f14dd6f.png",
+      "logo": "/assets/7157bb33-ed61-477c-bc4f-d436f327f184.png",
+      "logoWidth": 640,
+      "logoHeight": 64,
+      "avatar": false,
+      "color": "rgb(110, 90, 64)",
+      "rating": "4.9",
+      "reviews": "(432.6K)",
+      "href": "https://shop.com/m/youngla",
+      "products": [
+        {
+          "id": "/assets/96d4f955-5e1a-4c45-81f5-5dba654722d4.png",
+          "title": "2133 - Tree Camo Baggy Sweats",
+          "image": "/assets/96d4f955-5e1a-4c45-81f5-5dba654722d4.png",
+          "price": "$60.00",
+          "category": "Home"
+        },
+        {
+          "id": "/assets/9180ae66-1933-4c14-b438-e0b1f29d671c.png",
+          "title": "2071 - Baggy Ass Sweats",
+          "image": "/assets/9180ae66-1933-4c14-b438-e0b1f29d671c.png",
+          "price": "$64.00",
+          "category": "Home"
+        }
+      ]
+    },
+    {
+      "id": "20383:199034",
+      "name": "Comfrt",
+      "image": "/assets/7ae2abc1-b774-460f-a403-f6d2d54961ad.png",
+      "logo": "/assets/351158ca-4ce9-4122-b188-0861499af947.png",
+      "logoWidth": 640,
+      "logoHeight": 298,
+      "avatar": false,
+      "color": "rgb(131, 135, 120)",
+      "rating": "4.8",
+      "reviews": "(605.4K)",
+      "href": "https://shop.com/m/comfrt",
+      "products": [
+        {
+          "id": "/assets/373de4dc-f73b-4af3-915d-639be8faed6b.png",
+          "title": "Minimalist Hoodie – Mega",
+          "image": "/assets/373de4dc-f73b-4af3-915d-639be8faed6b.png",
+          "price": "€60.95",
+          "category": "Home"
+        },
+        {
+          "id": "/assets/abc727f5-f62b-4829-9fed-fb5cacc67a4f.png",
+          "title": "Dreamer Blanket",
+          "image": "/assets/abc727f5-f62b-4829-9fed-fb5cacc67a4f.png",
+          "price": "€133.95",
+          "category": "Home"
+        }
+      ]
+    },
+    {
+      "id": "20383:199072",
+      "name": "Formuland",
+      "image": "/assets/0976fc23-4864-4365-8459-2dba3003e05b.png",
+      "logo": "/assets/93eef44f-731d-40dd-a9e0-1b289cb90a45.svg",
+      "logoWidth": 188,
+      "logoHeight": 42,
+      "avatar": false,
+      "color": "rgb(41, 61, 55)",
+      "rating": "4.9",
+      "reviews": "(8.5K)",
+      "href": "https://shop.com/m/formuland",
+      "products": [
+        {
+          "id": "/assets/a03b447f-fbdc-489d-b97a-17009e6f5576.png",
+          "title": "HiPP Dutch Stage 1 - Organic Combiotic Formula (800g)",
+          "image": "/assets/a03b447f-fbdc-489d-b97a-17009e6f5576.png",
+          "price": "€54.99",
+          "category": "Home"
+        },
+        {
+          "id": "/assets/8bcecdbf-8d57-431b-accb-efe1c9ecf0e2.png",
+          "title": "HiPP Dutch Stage 2 - Organic Combiotic Formula (800g)",
+          "image": "/assets/8bcecdbf-8d57-431b-accb-efe1c9ecf0e2.png",
+          "price": "€54.99",
+          "category": "Home"
+        }
+      ]
+    },
+    {
+      "id": "20383:199119",
+      "name": "SPARK PAWS",
+      "image": "/assets/761eca14-c171-4da9-a031-84892a9f9e51.png",
+      "logo": "/assets/39bca1e6-3fe1-46d9-a30c-36570c618bd1.png",
+      "logoWidth": 88,
+      "logoHeight": 88,
+      "avatar": true,
+      "color": "rgb(118, 106, 100)",
+      "rating": "4.7",
+      "reviews": "(125.8K)",
+      "href": "https://shop.com/m/sparkpaws",
+      "products": [
+        {
+          "id": "/assets/b70fdfe0-cb11-4852-9dba-549c0a0445f3.png",
+          "title": "Dog Christmas Pajamas",
+          "image": "/assets/b70fdfe0-cb11-4852-9dba-549c0a0445f3.png",
+          "price": "€20.99",
+          "category": "Home"
+        },
+        {
+          "id": "/assets/d928917d-2097-47ae-b86b-797a0900a7cf.png",
+          "title": "Christmas Human Pajama Pants",
+          "image": "/assets/d928917d-2097-47ae-b86b-797a0900a7cf.png",
+          "price": "€33.99",
+          "category": "Home"
+        }
+      ]
+    },
+    {
+      "id": "20383:199163",
+      "name": "FIGS",
+      "image": "/assets/e353aba0-5769-4eaa-8e02-75bf4aec8636.png",
+      "logo": "/assets/c5f557fe-d47a-406f-bd19-f4e8644f8782.png",
+      "logoWidth": 632,
+      "logoHeight": 232,
+      "avatar": false,
+      "color": "rgb(89, 101, 99)",
+      "rating": "4.5",
+      "reviews": "(870K)",
+      "href": "https://shop.com/m/figs",
+      "products": [
+        {
+          "id": "/assets/3d96ed0c-a6e5-441f-a25b-96e782e887cd.png",
+          "title": "Men's Black Leon - Scrub Top™",
+          "image": "/assets/3d96ed0c-a6e5-441f-a25b-96e782e887cd.png",
+          "price": "€43.33",
+          "category": "Home"
+        },
+        {
+          "id": "/assets/a46e6022-4d6c-4ec4-a713-773287b75093.png",
+          "title": "Women's Black Kade - Straight-Leg Scrub Pant™",
+          "image": "/assets/a46e6022-4d6c-4ec4-a713-773287b75093.png",
+          "price": "€52.46",
+          "category": "Home"
+        }
+      ]
+    },
+    {
+      "id": "20383:199201",
+      "name": "ESN",
+      "image": "/assets/78c88033-01da-47ee-83b1-090c0c69a267.png",
+      "logo": "/assets/1c5d3060-8c4a-4bc5-801a-f077a3965733.png",
+      "logoWidth": 640,
+      "logoHeight": 424,
+      "avatar": false,
+      "color": "rgb(70, 66, 56)",
+      "rating": "4.8",
+      "reviews": "(41.6K)",
+      "href": "https://shop.com/m/4k8er06pj7",
+      "products": [
+        {
+          "id": "/assets/fa073ca2-101c-46b5-b150-5d9069f2fbbf.png",
+          "title": "Isoclear Whey Protein Isolate",
+          "image": "/assets/fa073ca2-101c-46b5-b150-5d9069f2fbbf.png",
+          "price": "€56.90",
+          "category": "Home"
+        },
+        {
+          "id": "/assets/10bb293a-c2bf-48a9-bc71-85597a95cdaf.png",
+          "title": "Designer Protein Extra Creamy",
+          "image": "/assets/10bb293a-c2bf-48a9-bc71-85597a95cdaf.png",
+          "price": "€27.90",
+          "category": "Home"
+        }
+      ]
+    },
+    {
+      "id": "20383:199239",
+      "name": "Laura Geller Beauty",
+      "image": "/assets/018a878a-9c93-4351-9933-c3fac30f14fd.png",
+      "logo": "/assets/f3e0c784-4eb0-45a3-94ff-c59bd78ae37b.png",
+      "logoWidth": 640,
+      "logoHeight": 282,
+      "avatar": false,
+      "color": "rgb(191, 147, 133)",
+      "rating": "4.4",
+      "reviews": "(384.5K)",
+      "href": "https://shop.com/m/laurageller",
+      "products": [
+        {
+          "id": "/assets/ca8271f8-dd46-4e9f-9c7d-1ad3c3f9ffcd.png",
+          "title": "Baked Balance-n-Brighten Color Correcting Foundation",
+          "image": "/assets/ca8271f8-dd46-4e9f-9c7d-1ad3c3f9ffcd.png",
+          "price": "€58.00",
+          "category": "Home"
+        },
+        {
+          "id": "/assets/b976138b-82a5-4a3c-9459-9d7355f79529.png",
+          "title": "Jelly Balm Hydrating Lip Color",
+          "image": "/assets/b976138b-82a5-4a3c-9459-9d7355f79529.png",
+          "price": "€37.00",
+          "category": "Home"
+        }
+      ]
+    },
+    {
+      "id": "20383:199277",
+      "name": "rhode",
+      "image": "/assets/3a9e2783-b99e-4b9d-a0ed-a5f66f5709f3.png",
+      "logo": "/assets/237c7f45-39bc-4a5a-bd72-7e5bc4e0d1db.png",
+      "logoWidth": 640,
+      "logoHeight": 209,
+      "avatar": false,
+      "color": "rgb(91, 87, 85)",
+      "rating": "4.8",
+      "reviews": "(358.9K)",
+      "href": "https://shop.com/m/rhodeskin",
+      "products": [
+        {
+          "id": "/assets/6933bb8c-c741-487e-a1d6-e5100199b875.png",
+          "title": "glazing milk",
+          "image": "/assets/6933bb8c-c741-487e-a1d6-e5100199b875.png",
+          "price": "€42.00",
+          "category": "Home"
+        },
+        {
+          "id": "/assets/389051e5-b272-4d9f-b5f5-61e95a52ec0f.png",
+          "title": "peptide lip tint scented pretzel",
+          "image": "/assets/389051e5-b272-4d9f-b5f5-61e95a52ec0f.png",
+          "price": "€26.00",
+          "category": "Home"
+        }
+      ]
+    },
+    {
+      "id": "20383:199315",
+      "name": "Nutrition Geeks",
+      "image": "/assets/0b46e1e5-b0ad-418a-bd89-1fd6fe912932.png",
+      "logo": "/assets/4717a47b-b901-4435-b98b-1464c87bf5c9.png",
+      "logoWidth": 88,
+      "logoHeight": 88,
+      "avatar": true,
+      "color": "rgb(143, 187, 153)",
+      "rating": "4.8",
+      "reviews": "(71.8K)",
+      "href": "https://shop.com/m/nutritiongeeks",
+      "products": [
+        {
+          "id": "/assets/048fc679-e7f8-440b-a92f-8cdc1dbe61ed.png",
+          "title": "Collagen Glow Up Powder",
+          "image": "/assets/048fc679-e7f8-440b-a92f-8cdc1dbe61ed.png",
+          "price": "€20.95",
+          "category": "Home"
+        },
+        {
+          "id": "/assets/5a4dc5c5-8705-494c-b957-43a1c5805a2f.png",
+          "title": "Magnesium Glycinate 3-in-1",
+          "image": "/assets/5a4dc5c5-8705-494c-b957-43a1c5805a2f.png",
+          "price": "€12.95",
+          "category": "Home"
+        }
+      ]
+    },
+    {
+      "id": "20383:199359",
+      "name": "Macorner",
+      "image": "/assets/2096e6a1-b26f-4de9-aa6d-7ca6a727e71a.png",
+      "logo": "/assets/eedc998a-e4da-423e-bcf9-77459b0a893f.png",
+      "logoWidth": 640,
+      "logoHeight": 80,
+      "avatar": false,
+      "color": "rgb(82, 54, 32)",
+      "rating": "4.6",
+      "reviews": "(23.8K)",
+      "href": "https://shop.com/m/macorner",
+      "products": [
+        {
+          "id": "/assets/413c64a3-5d0d-4a31-9d3c-22a181a712ab.png",
+          "title": "Custom Name & Birth Flower Birthday Gift For Her, Sisters, Daughter, Friends - Personalized Mirror",
+          "image": "/assets/413c64a3-5d0d-4a31-9d3c-22a181a712ab.png",
+          "price": "€28.90",
+          "category": "Home"
+        },
+        {
+          "id": "/assets/69e4ca93-2a65-459d-978a-731dbe0ae3b1.png",
+          "title": "Sisters Are Different Flowers From The Same Garden - Personalized Jewelry Dish",
+          "image": "/assets/69e4ca93-2a65-459d-978a-731dbe0ae3b1.png",
+          "price": "€33.36",
+          "category": "Home"
+        }
+      ]
+    }
+  ],
+  "home": [
+    {
+      "id": "20383:199918",
+      "name": "Made In Cookware",
+      "image": "/assets/144f12c7-22be-46f6-9646-f40a217901a0.png",
+      "logo": "/assets/0ee98468-bc8e-4a5b-b1b0-3df8ddf972d1.png",
+      "logoWidth": 640,
+      "logoHeight": 97,
+      "avatar": false,
+      "color": "rgb(97, 93, 99)",
+      "rating": "4.8",
+      "reviews": "(128.5K)",
+      "href": "https://shop.com/m/madeincookware",
+      "products": [
+        {
+          "id": "/assets/2f58ef52-ba1c-4c5b-99a1-263533a272cb.png",
+          "title": "Stainless Clad Saucier",
+          "image": "/assets/2f58ef52-ba1c-4c5b-99a1-263533a272cb.png",
+          "price": null,
+          "category": "Home"
+        },
+        {
+          "id": "/assets/f8b71b12-4c49-4275-bff5-970f498be2ef.png",
+          "title": "Composite Paper Cutting Boards",
+          "image": "/assets/f8b71b12-4c49-4275-bff5-970f498be2ef.png",
+          "price": null,
+          "category": "Home"
+        }
+      ]
+    },
+    {
+      "id": "20383:199946",
+      "name": "Fellow",
+      "image": "/assets/24f05e29-f643-428b-949b-de83853d8309.png",
+      "logo": "/assets/3552629a-b9c4-4cd1-bbd9-3b3ee335e9ac.png",
+      "logoWidth": 640,
+      "logoHeight": 103,
+      "avatar": false,
+      "color": "rgb(122, 86, 44)",
+      "rating": "4.6",
+      "reviews": "(20.5K)",
+      "href": "https://shop.com/m/fellow",
+      "products": [
+        {
+          "id": "/assets/481d6fd1-93d4-4bb4-9150-28ac892aaee4.png",
+          "title": "Stagg Paper Filters",
+          "image": "/assets/481d6fd1-93d4-4bb4-9150-28ac892aaee4.png",
+          "price": null,
+          "category": "Home"
+        },
+        {
+          "id": "/assets/59edf222-ed62-4934-af6f-354a5bfaf487.png",
+          "title": "Carter Move Mug",
+          "image": "/assets/59edf222-ed62-4934-af6f-354a5bfaf487.png",
+          "price": null,
+          "category": "Home"
+        }
+      ]
+    },
+    {
+      "id": "20383:199974",
+      "name": "Flamingo Estate",
+      "image": "/assets/a91c47e2-d63f-41c2-9c9c-bada8f4f2bf7.png",
+      "logo": "/assets/2988dfe9-e642-4e86-b37f-13151f3e06ad.png",
+      "logoWidth": 640,
+      "logoHeight": 65,
+      "avatar": false,
+      "color": "rgb(95, 83, 61)",
+      "rating": "4.8",
+      "reviews": "(22.2K)",
+      "href": "https://shop.com/m/flamingoestate",
+      "products": [
+        {
+          "id": "/assets/f216d56a-26f7-4033-81e6-1e01e345473c.png",
+          "title": "Morning Exfoliating Peppermint Soap Brick",
+          "image": "/assets/f216d56a-26f7-4033-81e6-1e01e345473c.png",
+          "price": null,
+          "category": "Home"
+        },
+        {
+          "id": "/assets/e5a1e84c-699f-4338-accd-0d4e58fa3b50.png",
+          "title": "Heirloom Tomato Candle",
+          "image": "/assets/e5a1e84c-699f-4338-accd-0d4e58fa3b50.png",
+          "price": null,
+          "category": "Home"
+        }
+      ]
+    },
+    {
+      "id": "20383:200002",
+      "name": "The Citizenry",
+      "image": "/assets/1140bee8-108f-4cf7-b07e-5021489af589.png",
+      "logo": "/assets/85006ca3-21f6-459f-96b2-fa0cf526e87c.png",
+      "logoWidth": 640,
+      "logoHeight": 51,
+      "avatar": false,
+      "color": "rgb(129, 117, 103)",
+      "rating": "4.6",
+      "reviews": "(10.5K)",
+      "href": "https://shop.com/m/the-citizenry",
+      "products": [
+        {
+          "id": "/assets/d3d63c42-16ad-40a6-a848-b11d53eabca4.png",
+          "title": "Imabari Waffle Towels",
+          "image": "/assets/d3d63c42-16ad-40a6-a848-b11d53eabca4.png",
+          "price": null,
+          "category": "Home"
+        },
+        {
+          "id": "/assets/ca1830dd-6e50-4333-a3ba-829ac02a556e.png",
+          "title": "Stonewashed Linen Sheet Set",
+          "image": "/assets/ca1830dd-6e50-4333-a3ba-829ac02a556e.png",
+          "price": null,
+          "category": "Home"
+        }
+      ]
+    },
+    {
+      "id": "20383:200030",
+      "name": "Blissy",
+      "image": "/assets/055d6444-f6a1-4737-9db8-f897a5b24c69.png",
+      "logo": "/assets/74c795f1-a6b6-488f-bc8d-a0870575e16b.png",
+      "logoWidth": 640,
+      "logoHeight": 238,
+      "avatar": false,
+      "color": "rgb(197, 176, 183)",
+      "rating": "4.6",
+      "reviews": "(244.4K)",
+      "href": "https://shop.com/m/blissy",
+      "products": [
+        {
+          "id": "/assets/7549e00b-2cb3-4ccc-900c-d1b7ce41b1ad.png",
+          "title": "Blissy Mesh Wash/Laundry Bags (2 Pack)",
+          "image": "/assets/7549e00b-2cb3-4ccc-900c-d1b7ce41b1ad.png",
+          "price": null,
+          "category": "Home"
+        },
+        {
+          "id": "/assets/dc7b8509-b47d-4622-87f8-495b01b97c2d.png",
+          "title": "Pillowcase - White - Standard",
+          "image": "/assets/dc7b8509-b47d-4622-87f8-495b01b97c2d.png",
+          "price": null,
+          "category": "Home"
+        }
+      ]
+    },
+    {
+      "id": "20383:200058",
+      "name": "Brooklinen",
+      "image": "/assets/3f7674db-b884-4e31-b053-40cb3282a8fc.png",
+      "logo": "/assets/8fb9612e-19b8-48bb-9d10-ab13f9368954.png",
+      "logoWidth": 640,
+      "logoHeight": 107,
+      "avatar": false,
+      "color": "rgb(70, 82, 64)",
+      "rating": "4.5",
+      "reviews": "(148.1K)",
+      "href": "https://shop.com/m/brooklinen",
+      "products": [
+        {
+          "id": "/assets/c10c6acb-6b6c-420f-b564-3a7528994297.png",
+          "title": "Classic Percale Core Sheet Set",
+          "image": "/assets/c10c6acb-6b6c-420f-b564-3a7528994297.png",
+          "price": null,
+          "category": "Home"
+        },
+        {
+          "id": "/assets/7e5fca22-23f2-4fa2-9959-f3858039da77.png",
+          "title": "Luxe Sateen Core Sheet Set",
+          "image": "/assets/7e5fca22-23f2-4fa2-9959-f3858039da77.png",
+          "price": null,
+          "category": "Home"
+        }
+      ]
+    },
+    {
+      "id": "20383:200086",
+      "name": "Magnolia",
+      "image": "/assets/a94f16e4-89e5-4442-b080-7e738aa8c517.png",
+      "logo": "/assets/008499e7-35ce-4672-9881-eeb7e2a1d474.png",
+      "logoWidth": 624,
+      "logoHeight": 625,
+      "avatar": false,
+      "color": "rgb(120, 83, 49)",
+      "rating": "4.6",
+      "reviews": "(180K)",
+      "href": "https://shop.com/m/magnolia",
+      "products": [
+        {
+          "id": "/assets/9931a754-aaad-4b41-b967-0e27ba497d26.png",
+          "title": "Magnolia Journal Winter 2026",
+          "image": "/assets/9931a754-aaad-4b41-b967-0e27ba497d26.png",
+          "price": null,
+          "category": "Home"
+        },
+        {
+          "id": "/assets/cbc3ba9c-40c9-4d4f-9b72-7531233b2c86.png",
+          "title": "Magnolia Gathered Candle",
+          "image": "/assets/cbc3ba9c-40c9-4d4f-9b72-7531233b2c86.png",
+          "price": null,
+          "category": "Home"
+        }
+      ]
+    }
+  ],
+  "categories": [
+    {
+      "name": "Gifts",
+      "image": "/assets/5bf5f100-9b45-4a3e-9794-218ebbc36aef.png"
+    },
+    {
+      "name": "Beauty",
+      "image": "/assets/b8100251-611a-42ef-813d-5ffb97628518.png"
+    },
+    {
+      "name": "Women",
+      "image": "/assets/e2281db2-4b51-459b-88a3-108166610261.png"
+    },
+    {
+      "name": "Men",
+      "image": "/assets/1add3d29-341a-4436-aeb1-1f77fc899239.png"
+    },
+    {
+      "name": "Home",
+      "image": "/assets/0ff67eda-9c9c-44cd-a273-89dc924b98df.png"
+    },
+    {
+      "name": "Fitness & nutrition",
+      "image": "/assets/2b331d29-9354-4008-a6e7-7f0a84c46d35.png"
+    },
+    {
+      "name": "Baby & toddler",
+      "image": "/assets/8bd58b4c-9978-49a5-b5ca-70e1c7c7ae05.png"
+    },
+    {
+      "name": "Sporting goods",
+      "image": "/assets/9f0c07d7-5fae-47f0-ab6f-8a2749a87ebc.png"
+    },
+    {
+      "name": "Food & drinks",
+      "image": "/assets/ee7357c6-6361-47f6-9266-101e83ab19e3.png"
+    },
+    {
+      "name": "Toys & games",
+      "image": "/assets/3e32b2f8-31dd-45fb-91da-c8f6c678a35b.png"
+    },
+    {
+      "name": "Pet supplies",
+      "image": "/assets/a0287b6d-193e-4f06-8c0b-7aca01745443.png"
+    }
+  ],
+  "topNav": [
+    {
+      "name": "Holiday Sale",
+      "image": "/assets/ad90cc99-f239-4fc9-9ca6-b076fa4a2a9f.png"
+    },
+    {
+      "name": "Gifts",
+      "image": "/assets/0673d469-c8bd-46d2-a5c8-fd0134d75a91.png"
+    },
+    {
+      "name": "Beauty",
+      "image": "/assets/362284ce-960d-4cdb-bf17-84f53792f0f7.png"
+    },
+    {
+      "name": "Women",
+      "image": "/assets/f409a01a-e304-4342-8b2b-5a06a1a99b7c.png"
+    },
+    {
+      "name": "Men",
+      "image": "/assets/5435a0ec-b808-4ef6-b55e-c63f0acb0f24.png"
+    },
+    {
+      "name": "Baby & toddler",
+      "image": "/assets/83245041-a157-4f62-9b1e-e82990710dc0.png"
+    },
+    {
+      "name": "Sporting goods",
+      "image": "/assets/ed0662b4-3dd2-43b0-a8ba-3957335c79c2.png"
+    }
+  ],
+  "products": [
+    {
+      "id": "20383:199533",
+      "title": "Dove Men+Care Limited Edition Cabin Retreat Gift Set 24.2oz - Imperfect Box",
+      "brand": "This is Beauty US",
+      "image": "/assets/1a8cf58e-6d5d-4edb-922d-712dc2892145.png",
+      "reviews": "(1)",
+      "price": "€18.95",
+      "originalPrice": null,
+      "category": "Beauty"
+    },
+    {
+      "id": "20383:199586",
+      "title": "Double Cleanse Duo",
+      "brand": "DIME® Beauty",
+      "image": "/assets/9175f71d-02eb-4692-a0aa-44e50e8986a0.png",
+      "reviews": "(10)",
+      "price": "€50.95",
+      "originalPrice": null,
+      "category": "Beauty"
+    },
+    {
+      "id": "20383:199639",
+      "title": "My Frosty Fairytale 10-Piece Beauty Gift Set - Pink Macaron - PRE ORDER",
+      "brand": "P. Louise Cosmetics",
+      "image": "/assets/0ae2c37c-00de-42dc-92c1-4b5812db6b7a.png",
+      "reviews": "(7)",
+      "price": "€86.95",
+      "originalPrice": null,
+      "category": "Beauty"
+    },
+    {
+      "id": "20383:199692",
+      "title": "Forever Enchanted Christmas PR Box",
+      "brand": "P. Louise Cosmetics",
+      "image": "/assets/6aca69e7-b392-44e0-9ec2-1231ab46b549.png",
+      "reviews": "(71)",
+      "price": "€189.95",
+      "originalPrice": "€214.95",
+      "category": "Beauty"
+    },
+    {
+      "id": "20383:199747",
+      "title": "glow up a level",
+      "brand": "Wow You Beauty",
+      "image": "/assets/2a79ef4e-9a18-4a62-835f-2d189d6437b4.png",
+      "reviews": "(28)",
+      "price": "€66.95",
+      "originalPrice": null,
+      "category": "Beauty"
+    },
+    {
+      "id": "20383:199800",
+      "title": "The Ultimate Facial Collection",
+      "brand": "Inlight Beauty",
+      "image": "/assets/1460fa7c-f17e-4177-b332-1aa447fcb284.png",
+      "reviews": "(1)",
+      "price": "£70.58",
+      "originalPrice": "£126.05",
+      "category": "Beauty"
+    },
+    {
+      "id": "20383:199855",
+      "title": "Body Duo",
+      "brand": "DRMTLGY",
+      "image": "/assets/289e2f61-2432-47c5-b912-5dc9419ca009.png",
+      "reviews": "(8)",
+      "price": "€68.95",
+      "originalPrice": null,
+      "category": "Beauty"
+    }
+  ],
+  "spotlight": [
+    {
+      "id": "20383:200125",
+      "title": "Holiday party looks",
+      "image": "/assets/0f1ad574-de55-4d59-95ea-bdea54f22efe.png",
+      "badge": null,
+      "price": "€401.95",
+      "collection": true
+    },
+    {
+      "id": "20383:200134",
+      "title": "meg - leopard polka dot",
+      "image": "/assets/03664017-9c40-416a-8a38-e2e0fed5789c.png",
+      "badge": "20% off",
+      "collection": false
+    },
+    {
+      "id": "20383:200143",
+      "title": "Maryana Block Boot",
+      "image": "/assets/4a47021a-4905-497c-ae7e-58d6f63fa580.png",
+      "badge": "€401.95",
+      "price": "€401.95",
+      "collection": false
+    },
+    {
+      "id": "20383:200154",
+      "title": "SPANXshape® High-Waisted Mid-Thigh Tight-End Tights® | Very Black",
+      "image": "/assets/f20fbc4f-8c51-4a9b-9a2f-084a78ada57e.png",
+      "badge": "30% off",
+      "collection": false
+    },
+    {
+      "id": "20383:200163",
+      "title": "Slotted Hearts Bustier",
+      "image": "/assets/d1a9bd32-92bf-4fbf-a3f8-ad7431c473a9.png",
+      "badge": "15% off",
+      "collection": false
+    },
+    {
+      "id": "20383:200172",
+      "title": "Lune Long Sleeve Silk Mini Dress - Eclipse",
+      "image": "/assets/8315d9b3-a060-4024-a457-30adaf577294.png",
+      "badge": "€855.00",
+      "price": "€855.00",
+      "collection": false
+    },
+    {
+      "id": "20383:200181",
+      "title": "Winter weekend streetstyle",
+      "image": "/assets/df2611d2-ad36-4f92-9a59-f913c9a02bf8.png",
+      "badge": null,
+      "price": "€170.00",
+      "collection": true
+    },
+    {
+      "id": "20383:200190",
+      "title": "Kith Ivy Knit Tilden Polo - Sandrift",
+      "image": "/assets/c1774c40-f926-43c0-a514-086b60ce91b0.png",
+      "badge": "€170.00",
+      "price": "€170.00",
+      "collection": false
+    },
+    {
+      "id": "20383:200200",
+      "title": "Commuter® Pant Slim -- True Navy",
+      "image": "/assets/8c1af85f-b45c-48d0-836d-756be3fdf9c0.png",
+      "badge": "€175.00",
+      "price": "€175.00",
+      "collection": false
+    },
+    {
+      "id": "20383:200212",
+      "title": "Men's Jadd Longsleeve Knit Polo in Sandstone",
+      "image": "/assets/55d5213e-a805-45e6-a376-f321c54cc0d2.png",
+      "badge": "€52.00",
+      "price": "€52.00",
+      "collection": false
+    },
+    {
+      "id": "20383:200222",
+      "title": "'Standard' 11oz Leather Belt in Black",
+      "image": "/assets/5bd409b8-8083-49e3-9bb5-ccd040124d12.png",
+      "badge": "$120.00",
+      "price": "$120.00",
+      "collection": false
+    },
+    {
+      "id": "20383:200232",
+      "title": "Ascender Chino Slim Fit - Midnight Navy",
+      "image": "/assets/ae6a943e-3405-4a46-a407-0527e7f748da.png",
+      "badge": "$110.00",
+      "price": "$110.00",
+      "collection": false
+    }
+  ],
+  "discover": [
+    {
+      "id": "20383:200262",
+      "title": "Holiday party looks",
+      "description": "Jacquard styles, blazer dresses, and sheer tights.",
+      "image": "/assets/4e3fb5f5-009e-4a9c-8493-f3e2f7fa34fe.png",
+      "thumbnails": [
+        "/assets/e4e7ebb3-934c-4d44-9331-f29c363507ba.png",
+        "/assets/95a6f43d-1b8a-4c46-9c83-ad6eacb256ee.png",
+        "/assets/ed96011a-5ec8-4bd4-a797-115c9a9d3d66.png"
+      ]
+    },
+    {
+      "id": "20383:200285",
+      "title": "Winter weekend streetstyle",
+      "description": "The latest cool-weather menswear.",
+      "image": "/assets/1c3e71ca-ff0d-4b03-8a85-f8acd59b89d9.png",
+      "thumbnails": [
+        "/assets/6d9d31fb-808e-489c-9fc5-db728e8cefb3.png",
+        "/assets/18957497-fb7b-4fa8-a52c-c3ce3cbaf5c6.png",
+        "/assets/c3b17296-c664-4a93-aae3-8233bc8cd017.png"
+      ]
+    },
+    {
+      "id": "20383:200308",
+      "title": "Makeup touch-ups",
+      "description": "Liners, glossy balms, and mirrors.",
+      "image": "/assets/973c6d39-c8a0-4f40-a0b8-b4f8021ec1a5.png",
+      "thumbnails": [
+        "/assets/afb01da0-7ac3-4513-9d8c-3b39b3a695eb.png",
+        "/assets/25423d49-bb8a-4252-90ba-a48a71bc7ca6.png",
+        "/assets/42c65b71-02dd-4e76-a7a1-c4aee74f4531.png"
+      ]
+    },
+    {
+      "id": "20383:200331",
+      "title": "Holiday cooking must-haves",
+      "description": "Mixing bowls, baking racks, and spatulas.",
+      "image": "/assets/8b4793f8-04b0-4b7f-84bb-db60d9c785d4.png",
+      "thumbnails": [
+        "/assets/d59400af-fb74-4213-afee-6b23d1125f82.png",
+        "/assets/98a1c4e9-1790-45ea-86d0-e444476b261d.png",
+        "/assets/27145f34-5d48-4f52-9e02-787bc9ec931f.png"
+      ]
+    },
+    {
+      "id": "20383:200354",
+      "title": "Crowd-favorite party games",
+      "description": "Word games, trivia, and debate games.",
+      "image": "/assets/69093035-a44f-485f-bfd4-c272e60ac136.png",
+      "thumbnails": [
+        "/assets/b1281271-b2b3-4fd9-80ee-872b7afb0f4b.png",
+        "/assets/504ab8b3-e928-4c42-b6fb-66a182c26fb7.png",
+        "/assets/e987b558-b78f-43cb-a1e3-0f6d4fd1d38d.png"
+      ]
+    },
+    {
+      "id": "20383:200377",
+      "title": "Calming dog travel picks",
+      "description": "Chews, cave beds, and lick mats.",
+      "image": "/assets/c93158e7-cd41-40ad-997e-f2d6be448f85.png",
+      "thumbnails": [
+        "/assets/a7612bb9-6925-411e-8b05-6c3c0a004e46.png",
+        "/assets/fbf184fe-2fb8-4a07-bc61-ed94d2a517eb.png",
+        "/assets/ccc2f508-e08a-4519-902a-49fbeb37977d.png"
+      ]
+    },
+    {
+      "id": "20383:200400",
+      "title": "For rest-day walks",
+      "description": "Bottles, layers, and compact recovery tools.",
+      "image": "/assets/18539c12-eda6-4883-9ae6-6229fa0fec45.png",
+      "thumbnails": [
+        "/assets/64d23e42-03c4-449c-9bbd-29d0b68ab794.png",
+        "/assets/133977a6-f8d2-4f04-9ef8-c7ef128ca3bd.png",
+        "/assets/038d3a2f-26cb-43b6-ba11-01f39e0c724b.png"
+      ]
+    },
+    {
+      "id": "20383:200423",
+      "title": "Baby's first books",
+      "description": "Classics, touch-and-feels, and lullaby rhymes.",
+      "image": "/assets/50ad286f-0915-4048-85a0-313ac7414119.png",
+      "thumbnails": [
+        "/assets/9c9387ff-7ec1-4573-abcd-d14f159fdfde.png",
+        "/assets/700d3016-7db7-4d39-8e0b-0f955b6fa9c6.png",
+        "/assets/d9f8bf8a-a167-4d74-ab1f-6a1b7754f492.png"
+      ]
+    },
+    {
+      "id": "20383:200446",
+      "title": "Instant noodles, elevated",
+      "description": "Chili crisp, broth boosters, and seasoning sachets.",
+      "image": "/assets/01f22bb4-cfe6-496f-89ac-a8c7215296d8.png",
+      "thumbnails": [
+        "/assets/99558150-7865-4d06-aead-1d849028553a.png",
+        "/assets/2d6b26f8-ad56-47ab-9989-74c81570aaf2.png",
+        "/assets/b3bcc652-445a-4545-bb7c-9f0f55e0a2d4.png"
+      ]
+    },
+    {
+      "id": "20383:200469",
+      "title": "Rock climbing essentials",
+      "description": "Shoes, apparel, and chalk systems.",
+      "image": "/assets/e8205f1a-a9f2-48b9-802c-9b3f36b9b370.png",
+      "thumbnails": [
+        "/assets/8c160f86-536e-4aac-b5d8-ea8e62e0bdfd.png",
+        "/assets/84463924-033b-481c-bcfc-8f76c17c746d.png",
+        "/assets/501d6e7d-4256-497e-bd67-789fb05c6f76.png"
+      ]
+    },
+    {
+      "id": "20383:200492",
+      "title": "Polished winter fits",
+      "description": "Silk blouses, wide-leg jeans, and pumps.",
+      "image": "/assets/2eb26388-ed43-41ac-88d8-d7e43fda81a5.png",
+      "thumbnails": [
+        "/assets/38fc0fc3-f0db-4f93-bd32-96cc8ff8c25c.png",
+        "/assets/baad10cb-e881-491a-87fb-d223ef09b84a.png",
+        "/assets/8f1bc7bc-91c2-477d-9a52-cd0786aac951.png"
+      ]
+    },
+    {
+      "id": "20383:200515",
+      "title": "The field jacket edit",
+      "description": "Waxed cotton, selvedge denim, and merino styles.",
+      "image": "/assets/1dd70992-c3f8-466f-881e-f247d0e3ffe8.png",
+      "thumbnails": [
+        "/assets/82747d87-9d1c-4751-8955-c948bcd4d856.png",
+        "/assets/1ab8ed58-16e1-45fe-a9c1-70fdbbc9667d.png",
+        "/assets/161621d4-3cb8-4fc9-8682-32aac0f63986.png"
+      ]
+    }
+  ],
+  "hero": [
+    {
+      "image": "/assets/00840e0c-a81e-4702-94c7-847f04727e35.png",
+      "title": "More deals.\nMerrier carts.",
+      "description": "Shop thousands of deals from Black Friday through Cyber Monday.",
+      "href": "https://shop.com/offers",
+      "cta": "Shop now",
+      "video": null
+    },
+    {
+      "image": "/assets/6ebbfa06-6908-4a65-9f96-f49a8a211e58.png",
+      "title": "The Korean\nBeauty Edit",
+      "description": "If you know, you glow. Shop cult favorites from serums to SPF.",
+      "href": "https://shop.com/edits/korean-beauty",
+      "cta": "Explore Korean beauty"
+    },
+    {
+      "image": "/assets/ec92add2-f5dd-4a73-9796-363ebab34de0.png",
+      "title": "Shop is all\nabout you",
+      "description": "All the stores you love. All your order tracking. All your carts, deals, and saves. All in one spot.",
+      "href": "https://shop.com/what-is-shop",
+      "cta": "What is Shop",
+      "video": "/assets/about-shop.webm"
+    }
+  ]
+}

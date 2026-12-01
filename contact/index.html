@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="برای سؤال، پیشنهاد یا گزارش مشکل با تیم پیکو تماس بگیر.">
+  <title>تماس با پیکو</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="site-header frame">
+    <a class="brand" href="https://piqoo.ir/" aria-label="صفحه اصلی پیکو">
+      <img src="./assets/logo.png" width="76" height="34" alt="پیکو">
+    </a>
+    <a class="nav-link" href="https://piqoo.ir/tutorial/">راهنمای افزونه</a>
+  </header>
+  <main class="frame contact">
+    <section class="intro" aria-labelledby="page-title">
+      <div class="intro-copy">
+        <h1 id="page-title">تماس با پیکو</h1>
+        <p>سؤالی دربارهٔ افزونه داری، مشکلی دیدی یا پیشنهادی داری؟ برامون بنویس.</p>
+      </div>
+      <img class="mascot" src="./assets/character.png" width="220" height="220" alt="">
+    </section>
+    <section class="compose" aria-labelledby="form-title">
+      <h2 id="form-title">پیامت رو بنویس</h2>
+      <form id="contact-form">
+        <fieldset class="topics">
+          <legend>موضوع پیام</legend>
+          <div class="topic-options">
+            <label><input type="radio" name="topic" value="گزارش مشکل افزونه" required><span>گزارش مشکل</span></label>
+            <label><input type="radio" name="topic" value="سؤال دربارهٔ پیکو"><span>سؤال دربارهٔ پیکو</span></label>
+            <label><input type="radio" name="topic" value="پیشنهاد برای پیکو"><span>پیشنهاد</span></label>
+            <label><input type="radio" name="topic" value="همکاری"><span>همکاری</span></label>
+            <label><input type="radio" name="topic" value="موضوع دیگه"><span>موضوع دیگه</span></label>
+          </div>
+        </fieldset>
+        <label for="message">پیام</label>
+        <textarea id="message" name="message" rows="5" maxlength="2000" required placeholder="کمی دربارهٔ سؤال یا مشکلت بنویس…"></textarea>
+        <div class="form-actions">
+          <button class="submit" type="submit" aria-describedby="draft-note" disabled>باز کردن پیش‌نویس ایمیل</button>
+          <p id="draft-note">پیام رو از برنامهٔ ایمیلت می‌فرستی.</p>
+        </div>
+        <p class="status" id="contact-status" role="status"></p>
+      </form>
+      <noscript><p>می‌تونی از لینک «ایمیل پشتیبانی» پیام بدی.</p></noscript>
+    </section>
+    <aside class="support" aria-label="راه‌های ارتباط و راهنما">
+      <section class="support-card">
+        <h2>دسترسی سریع</h2>
+        <div class="support-item">
+          <h3>ایمیل پشتیبانی</h3>
+          <a id="support-email" class="email" dir="ltr" href="mailto:hossienkordipour@gmail.com">hossienkordipour@gmail.com</a>
+        </div>
+        <a class="guide support-item" href="https://piqoo.ir/tutorial/">
+          <span><strong>راهنمای افزونه</strong><small>مقایسهٔ قیمت با پیکو رو امتحان کن</small></span>
+          <span aria-hidden="true">←</span>
+        </a>
+      </section>
+      <section class="order-help">
+        <h2>سفارشت رو پیگیری می‌کنی؟</h2>
+        <p>پیکو قیمت‌ها رو مقایسه می‌کنه. برای پیگیری سفارش یا مرجوعی، با فروشگاهی که ازش خریدی تماس بگیر.</p>
+      </section>
+    </aside>
+  </main>
+  <footer class="frame site-footer">
+    <span>پشتیبانی پیکو</span>
+    <a href="https://piqoo.ir/privacy-policy/">حریم خصوصی</a>
+  </footer>
+</body>
+</html>

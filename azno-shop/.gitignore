@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*-top.png
+desktop.png
+mobile.png
+figma-reference.png
+qa/
+svg-geometry.json

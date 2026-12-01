@@ -1,0 +1,26 @@
+{
+  "brief": "PIQO free shopping comparison Chrome extension; user now explicitly wants an AI assistant feel. Trustworthy, clear and friendly.",
+  "ideas": [
+    "Spark in speech bubble",
+    "Focused eye with diamond pupil",
+    "Quiet face with detached intelligence spark",
+    "Orbital knot",
+    "Soft four-point star",
+    "Conversational P",
+    "Attention rays around a centre",
+    "Speech ribbon",
+    "Double-focus lens",
+    "Waveform companion"
+  ],
+  "selected": [
+    "Spark in speech bubble",
+    "Focused eye",
+    "Face with spark"
+  ],
+  "tradeoffs": {
+    "a": "Immediately suggests an AI/chat assistant, but sparkle and chat are common category conventions.",
+    "b": "Suggests precise attention; may also suggest search or vision.",
+    "c": "Friendly character with AI cue; needs careful spacing and tiny-size treatment."
+  },
+  "status": "Concepts for review, not claims about product capabilities."
+}

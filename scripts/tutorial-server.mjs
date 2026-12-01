@@ -2,7 +2,7 @@ import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {extname} from 'node:path';
-import {tutorialFiles} from './tutorial-files.mjs';
+import {tutorialFiles, contactFiles} from './tutorial-files.mjs';
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.txt':'text/plain; charset=utf-8','.woff2':'font/woff2'};
 export function createTutorialServer() {
   return http.createServer(async(req,res) => {
@@ -11,8 +11,11 @@ export function createTutorialServer() {
     let pathname;
     try{pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);}catch{res.writeHead(400,headers);res.end();return;}
     if(pathname==='/'||pathname==='/tutorial'){res.writeHead(302,{...headers,Location:'/tutorial/'});res.end();return;}
-    const key=pathname==='/tutorial/'?'index.html':pathname.startsWith('/tutorial/')?pathname.slice(10):'';
-    const file=tutorialFiles.get(key);
+    if(pathname==='/contact'){res.writeHead(302,{...headers,Location:'/contact/'});res.end();return;}
+    const route=pathname.startsWith('/contact/')?'/contact/':'/tutorial/';
+    const files=route==='/contact/'?contactFiles:tutorialFiles;
+    const key=pathname===route?'index.html':pathname.startsWith(route)?pathname.slice(route.length):'';
+    const file=files.get(key);
     if(!file){res.writeHead(404,headers);res.end('Not found');return;}
     try{const bytes=await readFile(file);res.writeHead(200,{...headers,'Content-Type':types[extname(file)]||'application/octet-stream'});res.end(req.method==='HEAD'?undefined:bytes);}
     catch{res.writeHead(500,headers);res.end('Unable to load tutorial asset');}

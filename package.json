@@ -32,7 +32,8 @@
     "test:usage": "node test/usage.test.mjs",
     "test:usage-ui": "node test/usage-ui.test.mjs",
     "build:dev:online": "node scripts/build-extension.mjs dev --monitoring=production",
-    "test:price-reports": "node test/missing-price.test.mjs && node --test test/price-observations.test.mjs test/price-report-integration.test.mjs"
+    "test:price-reports": "node test/missing-price.test.mjs && node --test test/price-observations.test.mjs test/price-report-integration.test.mjs",
+    "test:price-e2e": "node scripts/test-price-extension-e2e.mjs"
   },
   "repository": {
     "type": "git",

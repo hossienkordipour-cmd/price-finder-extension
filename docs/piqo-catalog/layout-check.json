@@ -1,0 +1,35 @@
+{
+  "report": [
+    {
+      "page": 1,
+      "outside": [],
+      "brokenImages": []
+    },
+    {
+      "page": 2,
+      "outside": [],
+      "brokenImages": []
+    },
+    {
+      "page": 3,
+      "outside": [],
+      "brokenImages": []
+    },
+    {
+      "page": 4,
+      "outside": [],
+      "brokenImages": []
+    },
+    {
+      "page": 5,
+      "outside": [],
+      "brokenImages": []
+    },
+    {
+      "page": 6,
+      "outside": [],
+      "brokenImages": []
+    }
+  ],
+  "errors": []
+}
