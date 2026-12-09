@@ -4,6 +4,7 @@ export const MAX_EVENTS = 400;
 export const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const uuid = () => globalThis.crypto.randomUUID();
 const names = new Set(['search_started', 'search_finished', 'request_finished', 'source_finished', 'results_presented', 'search_linked']);
+const productEvents = new Set(['results_viewed', 'offer_clicked', 'survey_shown']);
 const statuses = new Set(['success', 'empty', 'timeout', 'http_error', 'parse_error', 'network_error', 'cancelled', 'partial_failure', 'failed', 'completed']);
 export const SOURCES = ['affilio', 'technolife', 'khanoumi', 'gooshishop', 'digikala', 'torob', 'emalls', 'basalam', 'divar', 'sheypoor', 'masterkala', 'digipay', 'kalaoma', 'unknown'];
 export const ERROR_CODES = ['HTTP_ERROR','NETWORK_ERROR','TIMEOUT','PARSE_ERROR','CANCELLED','AFFILIO_NOT_CONFIGURED','AFFILIO_TIMEOUT','AFFILIO_UPSTREAM_ERROR','AFFILIO_INVALID_RESPONSE','DIVAR_NOT_CONFIGURED','DIVAR_TIMEOUT','DIVAR_UPSTREAM_ERROR','INVALID_UPSTREAM_RESPONSE','UPSTREAM_RATE_LIMITED','UPSTREAM_ERROR','DIVAR_MCP_TIMEOUT','DIVAR_MCP_UNAVAILABLE'];
@@ -15,10 +16,12 @@ export function sourceForUrl(value) {
   } catch { return 'unknown'; }
 }
 export function safeEvent(input, version, now = Date.now()) {
-  if (!names.has(input.event_name)) return null;
+  if (!names.has(input.event_name) && !productEvents.has(input.event_name)) return null;
   const event = { schema_version: 1, event_id: uuid(), event_name: input.event_name,
     occurred_at: new Date(now).toISOString(), extension_version: version };
   for (const key of ['search_id', 'source_request_id', 'network_search_id', 'session_id']) if (/^[\da-f-]{36}$/i.test(input[key] || '')) event[key] = input[key];
+  if (input.event_name === 'survey_shown' && /^[\da-f-]{36}$/i.test(input.survey_id || '')) event.survey_id = input.survey_id;
+  if (input.event_name === 'offer_clicked' && Number.isInteger(input.rank) && input.rank > 0) event.rank = input.rank;
   if (input.event_name === 'search_started' && ['phone','laptop','computer_accessories','audio','tv','home_appliances','kitchen','clothing','shoes','vehicle_accessories','sports','tools','unknown'].includes(input.category)) {
     event.category=input.category;
     event.category_method=['title_rules','unknown'].includes(input.category_method)?input.category_method:'unknown';
@@ -37,7 +40,7 @@ export function safeEvent(input, version, now = Date.now()) {
   }
   return event;
 }
-export function createDiagnostics({ storage, version, endpoint, buildChannel = 'unknown', fetcher = fetch, now = Date.now }) {
+export function createDiagnostics({ storage, version, endpoint, storageKey = DIAGNOSTICS_KEY, buildChannel = 'unknown', fetcher = fetch, now = Date.now }) {
   let serial = Promise.resolve(), flushing = null;
   const locked = task => { const p = serial.catch(() => {}).then(task); serial = p; return p; };
   const fresh = rows => (Array.isArray(rows) ? rows : []).filter(r => now() - Date.parse(r.event.occurred_at) < MAX_AGE_MS && r.attempts < 5).slice(-MAX_EVENTS);
@@ -46,9 +49,9 @@ export function createDiagnostics({ storage, version, endpoint, buildChannel = '
       const event = safeEvent({ ...input, build_channel: buildChannel }, version, now());
       if (!event) return;
       await locked(async () => {
-        const rows = fresh((await storage.get(DIAGNOSTICS_KEY))[DIAGNOSTICS_KEY]);
+        const rows = fresh((await storage.get(storageKey))[storageKey]);
         rows.push({ event, attempts: 0, next: 0 });
-        await storage.set({ [DIAGNOSTICS_KEY]: rows.slice(-MAX_EVENTS) });
+        await storage.set({ [storageKey]: rows.slice(-MAX_EVENTS) });
       });
     } catch { /* Diagnostics must never interrupt search. */ }
   }
@@ -57,11 +60,11 @@ export function createDiagnostics({ storage, version, endpoint, buildChannel = '
     flushing = (async () => {
       let batch = [];
       await locked(async () => {
-        const rows = fresh((await storage.get(DIAGNOSTICS_KEY))[DIAGNOSTICS_KEY]);
+        const rows = fresh((await storage.get(storageKey))[storageKey]);
         batch = rows.filter(r => r.next <= now()).slice(0, 40);
         // Persist the attempt before the network call, including worker termination.
         for (const row of batch) { row.attempts++; row.next = now() + Math.min(3600000, 15000 * 2 ** row.attempts); }
-        await storage.set({ [DIAGNOSTICS_KEY]: rows });
+        await storage.set({ [storageKey]: rows });
       });
       if (!batch.length) return;
       let accepted = [];
@@ -76,8 +79,8 @@ export function createDiagnostics({ storage, version, endpoint, buildChannel = '
       const sent = new Set(batch.map(r => r.event.event_id));
       const ack = new Set(accepted.filter(id => sent.has(id)));
       await locked(async () => {
-        const rows = fresh((await storage.get(DIAGNOSTICS_KEY))[DIAGNOSTICS_KEY]).filter(r => !ack.has(r.event.event_id));
-        await storage.set({ [DIAGNOSTICS_KEY]: rows });
+        const rows = fresh((await storage.get(storageKey))[storageKey]).filter(r => !ack.has(r.event.event_id));
+        await storage.set({ [storageKey]: rows });
       });
     })().catch(() => {}).finally(() => { flushing = null; });
     return flushing;

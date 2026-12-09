@@ -5,12 +5,12 @@ import * as stateTools from '../tab-state.js';
 import {createSearchTrace} from '../diagnostics.js';
 const source=await readFile(new URL('../background.js',import.meta.url),'utf8');
 const product={name:'private product',source:'manual'};
-const storage={},events=[],wire=[],claims=[],pending=[];
+const storage={},events=[],wire=[],analytics=[],claims=[],pending=[];
 let onMessage;
 const area={async get(keys){return Object.fromEntries((Array.isArray(keys)?keys:[keys]).map(k=>[k,structuredClone(storage[k])]))},async set(v){Object.assign(storage,structuredClone(v));},async remove(){}};
 const ctx=vm.createContext({console,Date,URL,setTimeout,clearTimeout,AbortController,...stateTools,createSearchTrace,normalizeProductText:v=>v,
  createPriceReporter:()=>({flush:async()=>{},enqueue:async()=>({queued:true})}),
- createDiagnostics:()=>({emit:e=>{wire.push(e);return Promise.resolve();},flush:async()=>{}}),
+ createDiagnostics:({storageKey})=>({emit:e=>{(storageKey?analytics:wire).push(e);return Promise.resolve();},flush:async()=>{}}),
  createSurvey:()=>({schedule:async (id,eligible)=>{claims.push({id,eligible});return eligible?{survey_id:'test-vote'}:null;}}),SearchResultCache:class{},PIQO_API_BASE_URL:'https://api.piqoo.ir',PIQO_MONITORING_BASE_URL:'http://127.0.0.1:3000',chrome:{
  runtime:{getURL:p=>'chrome-extension://test/'+p,getManifest:()=>({version:'1.1.0'}),onInstalled:{addListener(){}},onMessage:{addListener(fn){onMessage=fn;}},sendMessage:m=>{events.push(m);return Promise.resolve();}},action:{onClicked:{addListener(){}}},
  tabs:{onRemoved:{addListener(){}},onUpdated:{addListener(){}},onActivated:{addListener(){}}},storage:{local:area}}});
@@ -32,6 +32,15 @@ assert.equal((await claim(1,id,false)).survey_id,undefined);
 assert.equal((await claim(1,id)).survey_id,'test-vote');
 assert.deepEqual(claims,[{id,eligible:false},{id,eligible:true}]);
 assert.equal(events.at(-1).searchId,id);
+const panelMessage=(message)=>new Promise(resolve=>onMessage({tabId:1,searchId:id,...message},
+  {url:'chrome-extension://test/sidebar/sidebar.html',tab:{id:1}},resolve));
+await panelMessage({type:'RESULTS_PRESENTED',count:1});
+await panelMessage({type:'RESULTS_PRESENTED',count:1});
+await panelMessage({type:'OFFER_CLICKED',source:'torob',rank:1});
+await panelMessage({type:'SURVEY_SHOWN',survey_id:'survey-id'});
+assert.deepEqual(analytics.map(e=>e.event_name),['results_viewed','offer_clicked','survey_shown']);
+assert.equal(analytics[1].rank,1);
+assert.equal(analytics[2].survey_id,'survey-id');
 await vm.runInContext('startTabSearch(2,product)',ctx);
 await vm.runInContext("invalidateTabPage(2,'https://example.com/next',true)",ctx);
 assert.equal(wire.at(-1).status,'cancelled');

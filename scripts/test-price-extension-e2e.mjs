@@ -1,6 +1,7 @@
 // Installed extension → real service worker → sidebar iframe → HTTP report.
 // node scripts/test-price-extension-e2e.mjs [--live] [--mobile] [--production-monitoring]
 // Optional --product-url=https://www.digikala.com/product/dkp-ID/ --initial-only
+// --archive=path/to/release.zip tests the exact packaged code against offline fixtures.
 // --live uses the public M171 page; the default uses a controlled merchant fixture.
 // Monitoring is local by default. Explicit --production-monitoring requires --live;
 // it sends only ordinary observations of the real public product to production.
@@ -9,22 +10,34 @@ import {cp, mkdir, mkdtemp, readFile, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {execFileSync} from 'node:child_process';
 import http from 'node:http';
 import puppeteer from 'puppeteer-core';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const productionMonitoring=process.argv.includes('--production-monitoring');
+const archive=process.argv.find(arg=>arg.startsWith('--archive='))?.slice('--archive='.length);
 if(productionMonitoring && !process.argv.includes('--live')) throw new Error('Production monitoring requires a real --live product; fixtures are local only.');
+if(archive && process.argv.includes('--live')) throw new Error('Archive tests use offline fixtures only.');
 const productUrl=process.argv.find(arg=>arg.startsWith('--product-url='))?.slice('--product-url='.length) || 'https://www.digikala.com/product/dkp-141244/';
 if(!/^https:\/\/www\.digikala\.com\/product\/dkp-\d+\/$/.test(productUrl)) throw new Error('Use a public Digikala product URL without credentials or tracking.');
 const initialOnly=process.argv.includes('--initial-only');
 const scratch = await mkdtemp(path.join(tmpdir(), 'piqo-price-e2e-'));
 const extension = path.join(scratch, 'extension');
 await mkdir(extension);
-for (const name of ['manifest.json','background.js','filters.js','price-utils.js','digikala-offer.js','merchant-price.js','tab-state.js','api-logger.js','diagnostics.js','missing-price.js','price-observations.js','result-reports.js','request-diagnostics.js','survey.js','usage.js','search-cache.js','piqo-api-client.js','content','sidebar','icons']) {
-  await cp(path.join(root, name), path.join(extension, name), {recursive:true});
+if(archive) {
+  const archivePath=path.resolve(archive);
+  const files=execFileSync('tar',['-tf',archivePath],{encoding:'utf8'}).trim().split(/\r?\n/);
+  assert.ok(files.includes('manifest.json'),'Archive contains a root manifest');
+  for(const name of files) assert.ok(!name.includes('\\') && !name.includes(':') && !name.startsWith('/') && !name.split('/').includes('..'));
+  execFileSync('tar',['-xf',archivePath,'-C',extension]);
+} else {
+  for (const name of ['manifest.json','background.js','filters.js','price-utils.js','digikala-offer.js','merchant-price.js','tab-state.js','api-logger.js','diagnostics.js','missing-price.js','price-observations.js','result-reports.js','request-diagnostics.js','survey.js','usage.js','search-cache.js','piqo-api-client.js','content','sidebar','icons']) {
+    await cp(path.join(root, name), path.join(extension, name), {recursive:true});
+  }
 }
 const observations = [];
+const analytics = [];
 const monitor = http.createServer(async (req, res) => {
   let body=''; for await (const chunk of req) body+=chunk;
   const data = body ? JSON.parse(body) : {};
@@ -35,20 +48,51 @@ const monitor = http.createServer(async (req, res) => {
 await new Promise(resolve=>monitor.listen(0,'127.0.0.1',resolve));
 const endpoint = `http://127.0.0.1:${monitor.address().port}`;
 const clientPath=path.join(extension,'piqo-api-client.js');
-if(!productionMonitoring) await writeFile(clientPath,(await readFile(clientPath,'utf8')).replace('export const PIQO_MONITORING_BASE_URL = "https://api.piqoo.ir";',`export const PIQO_MONITORING_BASE_URL = "${endpoint}";`));
+if(!archive && !productionMonitoring) await writeFile(clientPath,(await readFile(clientPath,'utf8')).replace('export const PIQO_MONITORING_BASE_URL = "https://api.piqoo.ir";',`export const PIQO_MONITORING_BASE_URL = "${endpoint}";`));
 const manifestPath=path.join(extension,'manifest.json');
 const manifest=JSON.parse(await readFile(manifestPath,'utf8'));
-manifest.name='PIQO isolated price test';
-manifest.version_name=manifest.version+'-dev';
-manifest.host_permissions.push(endpoint+'/*');
-await writeFile(manifestPath,JSON.stringify(manifest));
+if(!archive) {
+  manifest.name='PIQO isolated price test';
+  manifest.version_name=manifest.version+'-dev';
+  manifest.host_permissions.push(endpoint+'/*');
+  await writeFile(manifestPath,JSON.stringify(manifest));
+}
 
 let browser;
 try {
   browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-    headless:true,pipe:true,protocolTimeout:20000,enableExtensions:true,args:['--enable-unsafe-extension-debugging'],userDataDir:path.join(scratch,'profile')});
+    headless:true,pipe:true,protocolTimeout:20000,enableExtensions:true,
+    args:['--enable-unsafe-extension-debugging',...(archive?['--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']:[])],
+    userDataDir:path.join(scratch,'profile')});
   const extensionId=await browser.installExtension(extension);
   console.log('PASS: extension installed in a disposable Chrome profile', extensionId);
+  if(archive) {
+    const worker=await browser.waitForTarget(target=>target.type()==='service_worker' && target.url().startsWith(`chrome-extension://${extensionId}/`));
+    const session=await worker.createCDPSession();
+    await session.send('Fetch.enable');
+    session.on('Fetch.requestPaused', async ({requestId,request})=>{
+      try {
+        const url=new URL(request.url);
+        let response;
+        if(url.origin==='https://api.piqoo.ir' && url.pathname==='/v1/price-observations') {
+          const data=JSON.parse(request.postData);
+          observations.push(...data.observations);
+          response={accepted_ids:data.observations.map(row=>row.observation_id)};
+        } else if(url.origin==='https://api.piqoo.ir' && url.pathname==='/v1/product-analytics/events') {
+          const data=JSON.parse(request.postData);
+          analytics.push(...data.events);
+          response={accepted_ids:data.events.map(row=>row.event_id)};
+        } else if(url.origin==='https://api.piqoo.ir' && url.pathname==='/v1/search') {
+          response={results:[{name:'ماوس بی سیم لاجیتک مدل M171',price:2500000,store:'فروشگاه آزمایشی',url:'https://fixture.invalid/m171'}]};
+        } else {
+          await session.send('Fetch.failRequest',{requestId,errorReason:'BlockedByClient'});
+          return;
+        }
+        const body=Buffer.from(JSON.stringify(response)).toString('base64');
+        await session.send('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'application/json'}],body});
+      }catch(error){console.error('ARCHIVE FIXTURE ERROR:',error.message);}
+    });
+  }
   if(productionMonitoring) {
     const workerTarget=await browser.waitForTarget(target=>target.type()==='service_worker' && target.url().startsWith(`chrome-extension://${extensionId}/`));
     const network=await workerTarget.createCDPSession();
@@ -84,7 +128,7 @@ try {
     console.log('LIVE: product URL',productUrl);
     await page.goto(productUrl,{waitUntil:'domcontentloaded',timeout:45000});
   } else {
-    const fixture=`<!doctype html><meta charset="utf-8"><title>PIQO price test</title>
+    const fixture=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PIQO price test</title>
       <h1 data-testid="pdp-title">ماوس بی سیم لاجیتک مدل M171</h1>
       <article id="selected-offer"><span data-testid="price-final">۲,۶۶۵,۰۰۰</span><dds-icon name="value-toman"></dds-icon>
       <button data-testid="add-to-cart" data-cro-id="pdp-add-to-cart" data-add-to-cart-variant-id="test-black">افزودن به سبد خرید</button></article>
@@ -103,6 +147,14 @@ try {
   const panel=await (await page.$('#piqo-popup-iframe')).contentFrame();
   console.log('STEP: located extension iframe');
   await panel.waitForSelector('#current-product .card-title',{timeout:20000});
+  if(archive && process.argv.includes('--mobile')) {
+    await page.waitForFunction(()=>{
+      const bounds=document.querySelector('#piqo-popup-iframe')?.getBoundingClientRect();
+      return bounds && Math.abs(bounds.width-window.innerWidth)<2 &&
+        Math.abs(bounds.bottom-window.innerHeight)<2 && bounds.top>0;
+    },{timeout:10000});
+    console.log('PASS: packaged extension opens as a mobile bottom sheet');
+  }
   const panelPrice=()=>panel.$eval('#current-product .card-price',el=>el.innerText);
   if(process.argv.includes('--live')) {
     console.log('LIVE: panel',await panel.$eval('#current-product',el=>el.innerText));
@@ -114,7 +166,25 @@ try {
   const deadline=Date.now()+35000;
   while(observations.length===0 && Date.now()<deadline) await new Promise(r=>setTimeout(r,250));
   assert.equal(observations[0]?.outcome,'success',JSON.stringify(observations));
-  console.log('PASS: open visible panel reports price success through real HTTP',JSON.stringify(observations[0]));
+  console.log('PASS: open visible panel sends a valid price observation',JSON.stringify(observations[0]));
+  if(archive) {
+    const waitForEvent = async name => {
+      const deadline=Date.now()+15000;
+      while(!analytics.some(event=>event.event_name===name) && Date.now()<deadline) await new Promise(resolve=>setTimeout(resolve,200));
+      const event=analytics.find(item=>item.event_name===name);
+      assert.ok(event,'Missing '+name+' event from archive');
+      return event;
+    };
+    const viewed=await waitForEvent('results_viewed');
+    const card=await panel.waitForSelector('#results-list a.result-card',{visible:true});
+    assert.match(await card.evaluate(el=>el.innerText),/۲٬۵۰۰٬۰۰۰/);
+    await card.click();
+    const clicked=await waitForEvent('offer_clicked');
+    assert.equal(clicked.search_id,viewed.search_id);
+    assert.equal(clicked.rank,1);
+    await page.bringToFront();
+    console.log('PASS: packaged extension displays a fixture offer and sends linked impression and click events');
+  }
   if(process.argv.includes('--live') && !initialOnly) {
     const originalVariant=await panel.evaluate(()=>currentProduct.variantId);
     const selected=await page.evaluate(()=>{

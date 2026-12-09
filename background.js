@@ -31,6 +31,9 @@ import { PIQO_API_BASE_URL, PIQO_MONITORING_BASE_URL, parsePiqoApiResponse, pars
 const diagnostics = typeof createDiagnostics === 'function' ? createDiagnostics({ storage: chrome.storage.local,
   buildChannel: chrome.runtime.getManifest().version_name?.endsWith('-dev') ? 'dev' : 'release',
   version: chrome.runtime.getManifest().version, endpoint: PIQO_MONITORING_BASE_URL + '/v1/diagnostics/events' }) : null;
+const productAnalytics = typeof createDiagnostics === 'function' ? createDiagnostics({ storage: chrome.storage.local,
+  version: chrome.runtime.getManifest().version, storageKey: 'piqoProductAnalyticsV1',
+  endpoint: PIQO_MONITORING_BASE_URL + '/v1/product-analytics/events' }) : null;
 const survey = typeof createSurvey === 'function' ? createSurvey({ storage: chrome.storage.local,
   version: chrome.runtime.getManifest().version, endpoint: PIQO_MONITORING_BASE_URL + '/v1/surveys' }) : null;
 const priceReporter=typeof createPriceReporter==='function'?createPriceReporter({storage:chrome.storage.local,version:chrome.runtime.getManifest().version,buildChannel:chrome.runtime.getManifest().version_name?.endsWith('-dev')?'dev':'release',endpoint:PIQO_MONITORING_BASE_URL+'/v1/price-reports'}):null;
@@ -61,7 +64,7 @@ const usage = typeof createUsageTracker === 'function' && chrome.storage.session
   endpoint:PIQO_MONITORING_BASE_URL+'/v1/usage/activity',
 }) : null;
 chrome.alarms?.create('piqo-diagnostics', { periodInMinutes: 1 });
-chrome.alarms?.onAlarm.addListener(alarm => { if (alarm.name === 'piqo-diagnostics') { void diagnostics?.flush(); void priceReporter?.flush(); void priceReports?.flush(); void resultReports?.flush(); } });
+chrome.alarms?.onAlarm.addListener(alarm => { if (alarm.name === 'piqo-diagnostics') { void diagnostics?.flush(); void productAnalytics?.flush(); void priceReporter?.flush(); void priceReports?.flush(); void resultReports?.flush(); } });
 void diagnostics?.flush();
 void priceReporter?.flush(); void priceReports?.flush(); void resultReports?.flush();
 
@@ -167,7 +170,8 @@ function persistTabState(tabId, state, preserveLatestProduct = false) {
     const stored = (await chrome.storage.local.get([key]))[key];
     if (stored?.requestId > state.requestId) return;
     const next = preserveLatestProduct && stored?.requestId === state.requestId && stored?.productKey === state.productKey
-      ? { ...state, currentProduct: stored.currentProduct, firstPresented: stored.firstPresented || state.firstPresented }
+      ? { ...state, currentProduct: stored.currentProduct, firstPresented: stored.firstPresented || state.firstPresented,
+        productResultsViewed: stored.productResultsViewed || state.productResultsViewed }
       : state;
     await chrome.storage.local.set({ [key]: next });
   });
@@ -428,7 +432,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     priceReporter.enqueue(message.product).then(result=>{sendResponse(result);if(result.queued)void priceReporter?.flush();}).catch(()=>sendResponse({queued:false}));return true;
   }
 
-  if (['RESULTS_PRESENTED', 'SURVEY_CLAIM', 'SURVEY_DISMISS', 'SURVEY_SUBMIT', 'USAGE_ACTIVE'].includes(message.type)) {
+  if (['RESULTS_PRESENTED', 'OFFER_CLICKED', 'SURVEY_SHOWN', 'SURVEY_CLAIM', 'SURVEY_DISMISS', 'SURVEY_SUBMIT', 'USAGE_ACTIVE'].includes(message.type)) {
     // Only the packaged sidebar may submit diagnostics acknowledgements or surveys.
     if (!sender.url?.startsWith(chrome.runtime.getURL('sidebar/sidebar.html'))) return false;
     if (message.type === 'USAGE_ACTIVE') { void usage?.active(); sendResponse({success:true}); return false; }
@@ -445,11 +449,32 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     if (message.type === 'SURVEY_DISMISS') { survey?.dismiss(message.searchId, message.survey_id).then(() => sendResponse({ success: true })).catch(() => sendResponse({ success: false })); return true; }
     if (message.type === 'SURVEY_SUBMIT') { survey?.submit(message.searchId, message.payload || {}).then(sendResponse).catch(() => sendResponse({ success: false })); return true; }
-    runTabOperation(message.tabId, async () => {
-      const key = getTabStateKey(message.tabId);
+    const tabId = sender.tab?.id ?? message.tabId;
+    if (!Number.isInteger(tabId) || !message.searchId) return false;
+    runTabOperation(tabId, async () => {
+      const key = getTabStateKey(tabId);
       const state = (await chrome.storage.local.get(key))[key];
-      if (!state?.searchId || state.searchId !== message.searchId || state.firstPresented || !state.searchResults?.length) return;
-      await persistTabState(message.tabId, { ...state, firstPresented: true });
+      if (state?.searchId !== message.searchId) return;
+      if (message.type === 'SURVEY_SHOWN') {
+        await productAnalytics?.emit({ event_name: 'survey_shown', search_id: state.searchId, survey_id: message.survey_id });
+        void productAnalytics?.flush();
+        return;
+      }
+      if (!state.searchResults?.length) return;
+      if (!state.productResultsViewed) {
+        await productAnalytics?.emit({ event_name: 'results_viewed', search_id: state.searchId });
+      }
+      if (message.type === 'OFFER_CLICKED') {
+        await productAnalytics?.emit({ event_name: 'offer_clicked', search_id: state.searchId, source: message.source, rank: message.rank });
+        if (!state.productResultsViewed) await persistTabState(tabId, { ...state, productResultsViewed: true });
+        void productAnalytics?.flush();
+        return;
+      }
+      if (!state.productResultsViewed) void productAnalytics?.flush();
+      if (!state.productResultsViewed || !state.firstPresented) {
+        await persistTabState(tabId, { ...state, productResultsViewed: true, firstPresented: true });
+      }
+      if (state.firstPresented) return;
       void diagnostics?.emit({ event_name: 'results_presented', search_id: state.searchId,
         displayed_count: Math.min(state.searchResults.length, Math.max(0, Number(message.count) || 0)),
         first_result_ms: Math.max(0, Date.now() - state.searchStartedAt) });

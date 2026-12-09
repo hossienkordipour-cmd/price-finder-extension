@@ -31,16 +31,17 @@ const server=createServer((req,res)=>{
  res.end(`<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/survey.css"><body style="font-family:Tahoma,sans-serif"><p>آزمون محلی — دادهٔ آزمایشی</p>${section}<div id="results-list"><a href="#result">نتیجهٔ آزمایشی</a></div><script type="module">
  import {createSurvey} from '/survey.js';
  const store={piqoSurveyV1:{answered:true}};
- const wire=[];let offline=true;let clock=Date.now();
+ const wire=[],impressions=[];let offline=true;let clock=Date.now();
  const survey=createSurvey({storage:{get:async k=>structuredClone({[k]:store[k]}),set:async v=>Object.assign(store,structuredClone(v))},version:'1.1.0',now:()=>clock,random:()=>0,endpoint:'http://127.0.0.1:${backendPort}/v1/surveys',fetcher:async(url,options)=>{wire.push(JSON.parse(options.body));if(offline){offline=false;throw new Error('offline');}return fetch(url,options);}});
  await survey.schedule('warmup-1');await survey.schedule('warmup-2');
  window.chrome={runtime:{sendMessage:async message=>{
    if(message.type==='USAGE_ACTIVE')return {success:true};
    if(message.type==='SURVEY_CLAIM')return survey.schedule(message.searchId,message.eligible);
+   if(message.type==='SURVEY_SHOWN'){impressions.push(message);return {success:true};}
    if(message.type==='SURVEY_DISMISS')return survey.dismiss(message.searchId,message.survey_id);
    return survey.submit(message.searchId,message.payload);
  }}};
- window.test={store,wire,nextWeek:()=>{clock+=7*86400000}};await import('/survey-ui.js');await window.piqoOfferSurvey('first',1);
+ window.test={store,wire,impressions,nextWeek:()=>{clock+=7*86400000}};await import('/survey-ui.js');await window.piqoOfferSurvey('first',1);
  </script></body></html>`);
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -67,6 +68,8 @@ try {
  await page.$eval('iframe',el=>el.style.display='block');
  assert.equal(await frame.$eval('#piqo-survey',el=>el.hidden),true);
  await frame.waitForFunction(()=>!document.getElementById('piqo-survey').hidden);
+ await frame.waitForFunction(()=>window.test.impressions.length===1, {timeout:3000});
+ assert.equal(await frame.evaluate(()=>window.test.impressions[0]?.survey_id),await frame.evaluate(()=>window.test.store.piqoSurveyV2.first.id));
  await waitForSurveyMotion();
  await mkdir(new URL('../dist/qa/',import.meta.url),{recursive:true});
  await page.screenshot({path:new URL('../dist/qa/survey-harness.png',import.meta.url).pathname.replace(/^\/(?=[A-Z]:)/,'')});

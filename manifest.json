@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "پیکو | PIQO — مقایسه قیمت",
   "short_name": "پیکو",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "قیمت محصول را در فروشگاه‌های ایرانی مقایسه کن و گزینه مناسب خرید را پیدا کن.",
   "permissions": [
     "storage",

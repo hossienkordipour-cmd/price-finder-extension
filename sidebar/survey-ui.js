@@ -28,6 +28,19 @@
   const schedule = (entry, eligible) => chrome.runtime.sendMessage({
     type: 'SURVEY_CLAIM', searchId: entry.searchId, tabId: entry.tabId, eligible,
   });
+  let surveyVisible = false;
+  function reportImpression() {
+    const entry = current;
+    if (!entry?.id || entry.impressionReported || box.hidden || !surveyVisible || !canOffer()) return;
+    entry.impressionReported = true;
+    void chrome.runtime.sendMessage({
+      type: 'SURVEY_SHOWN', searchId: entry.searchId, tabId: entry.tabId, survey_id: entry.id,
+    }).catch(() => {});
+  }
+  new IntersectionObserver(([entry]) => {
+    surveyVisible = entry.intersectionRatio >= 0.1 && entry.intersectionRect.height > 0;
+    reportImpression();
+  }, { threshold: [0, 0.1] }).observe(heading);
 
   const activity = () => {
     if (panelVisible && document.visibilityState === 'visible') {
@@ -142,9 +155,10 @@
   new IntersectionObserver(entries => {
     panelVisible = entries.some(entry => entry.isIntersecting && entry.intersectionRect.width > 0 && entry.intersectionRect.height > 0);
     if (panelVisible) activity();
+    reportImpression();
     trackExposure();
   }).observe(document.documentElement);
-  document.addEventListener('visibilitychange', () => { activity(); trackExposure(); });
+  document.addEventListener('visibilitychange', () => { activity(); reportImpression(); trackExposure(); });
   document.getElementById('guide-nav-btn')?.addEventListener('click', () => queueMicrotask(trackExposure));
 
   async function send(entry) {

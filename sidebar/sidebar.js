@@ -68,6 +68,16 @@ const resultsState = document.getElementById("results-state");
 const errorState = document.getElementById("error-state");
 const currentProductEl = document.getElementById("current-product");
 const resultsListEl = document.getElementById("results-list");
+function reportOfferClick(event) {
+  const card = event.target.closest('a.result-card');
+  if (!card || !diagnosticSearchId || (event.type === 'auxclick' && event.button !== 1)) return;
+  const rank = Array.from(resultsListEl.querySelectorAll('a.result-card')).indexOf(card) + 1;
+  void chrome.runtime.sendMessage({
+    type: 'OFFER_CLICKED', tabId: currentTabId, searchId: diagnosticSearchId, source: card.dataset.source, rank,
+  }).catch(() => {});
+}
+resultsListEl.addEventListener('click', reportOfferClick);
+resultsListEl.addEventListener('auxclick', reportOfferClick);
 const sortFilter = document.getElementById("sort-filter");
 const conditionFilter = document.getElementById("condition-filter");
 
@@ -406,7 +416,8 @@ function generateCardHtml(item, isBase = false) {
 
   const tag = isBase ? 'div' : 'a';
   const finalUrl = getAffiliateUrl(item.store || item.source, item.url);
-  const tagAttrs = isBase ? '' : `href="${finalUrl}" target="_blank"`;
+  const source = /^[a-z]+$/.test(item.source || '') ? item.source : '';
+  const tagAttrs = isBase ? '' : `href="${finalUrl}" target="_blank" data-source="${source}"`;
   return `
     <${tag} ${tagAttrs} class="result-card${isBase ? ' base-product-card' : ''}">
       <div class="card-image-wrapper">

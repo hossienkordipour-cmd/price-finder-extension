@@ -42,7 +42,12 @@ for (const [mode,online] of [['dev',false],['dev',true],['release',false]]) {
     createPriceReporter: options => { endpoints.push(options.endpoint); return {}; },
     chrome: { storage: { local: {} }, runtime: { getManifest: () => ({ version: '1.1.0' }) } },
   });
-  assert.deepEqual(endpoints, [monitoringBase + '/v1/diagnostics/events', monitoringBase + '/v1/surveys',monitoringBase+'/v1/price-reports']);
+  assert.deepEqual(endpoints, [
+    monitoringBase + '/v1/diagnostics/events',
+    monitoringBase + '/v1/product-analytics/events',
+    monitoringBase + '/v1/surveys',
+    monitoringBase + '/v1/price-reports',
+  ]);
   const manifest = JSON.parse(files.get(path.join(output, 'manifest.json')));
   assert.ok(manifest.host_permissions.includes('https://api.piqoo.ir/*'));
   assert.equal(manifest.host_permissions.includes('http://127.0.0.1:3000/*'), mode === 'dev'&&!online);
