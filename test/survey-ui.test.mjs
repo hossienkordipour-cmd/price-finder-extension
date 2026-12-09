@@ -28,18 +28,19 @@ const server=createServer((req,res)=>{
  if(req.url==='/host') {res.setHeader('Content-Type','text/html');res.end('<iframe src="/harness" style="display:none;width:390px;height:800px;border:0" title="test"></iframe>');return;}
  if(files[req.url]) {res.setHeader('Content-Type',req.url.endsWith('.css')?'text/css':'text/javascript');res.end(files[req.url]);return;}
  res.setHeader('Content-Type','text/html; charset=utf-8');
- res.end(`<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/survey.css"><body style="font-family:Tahoma,sans-serif"><p>آزمون محلی — دادهٔ آزمایشی</p>${section}<script type="module">
+ res.end(`<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/survey.css"><body style="font-family:Tahoma,sans-serif"><p>آزمون محلی — دادهٔ آزمایشی</p>${section}<div id="results-list"><a href="#result">نتیجهٔ آزمایشی</a></div><script type="module">
  import {createSurvey} from '/survey.js';
  const store={piqoSurveyV1:{answered:true}};
- const wire=[];let offline=true;
- const survey=createSurvey({storage:{get:async k=>({[k]:store[k]}),set:async v=>Object.assign(store,v)},version:'1.1.0',endpoint:'http://127.0.0.1:${backendPort}/v1/surveys',fetcher:async(url,options)=>{wire.push(JSON.parse(options.body));if(offline){offline=false;throw new Error('offline');}return fetch(url,options);}});
+ const wire=[];let offline=true;let clock=Date.now();
+ const survey=createSurvey({storage:{get:async k=>structuredClone({[k]:store[k]}),set:async v=>Object.assign(store,structuredClone(v))},version:'1.1.0',now:()=>clock,random:()=>0,endpoint:'http://127.0.0.1:${backendPort}/v1/surveys',fetcher:async(url,options)=>{wire.push(JSON.parse(options.body));if(offline){offline=false;throw new Error('offline');}return fetch(url,options);}});
+ await survey.schedule('warmup-1');await survey.schedule('warmup-2');
  window.chrome={runtime:{sendMessage:async message=>{
    if(message.type==='USAGE_ACTIVE')return {success:true};
-   if(message.type==='SURVEY_CLAIM')return survey.claim(message.searchId);
+   if(message.type==='SURVEY_CLAIM')return survey.schedule(message.searchId,message.eligible);
    if(message.type==='SURVEY_DISMISS')return survey.dismiss(message.searchId,message.survey_id);
    return survey.submit(message.searchId,message.payload);
  }}};
- window.test={store,wire};await import('/survey-ui.js');await window.piqoOfferSurvey('first',1);
+ window.test={store,wire,nextWeek:()=>{clock+=7*86400000}};await import('/survey-ui.js');await window.piqoOfferSurvey('first',1);
  </script></body></html>`);
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -52,9 +53,19 @@ try {
  const frame=page.frames().find(f=>f.url().endsWith('/harness'));
  const waitForSurveyMotion=()=>frame.waitForFunction(()=>document.querySelector('#piqo-survey')
    .getAnimations({subtree:true}).every(animation=>!animation.pending && animation.playState!=='running'));
+ const nextSurvey = async (id, hasResults = true) => {
+   await frame.evaluate((id, hasResults) => {
+     window.test.nextWeek();
+     window.piqoOfferSurvey(id, 1, hasResults);
+   }, id, hasResults);
+   if (hasResults) await frame.click('#results-list a');
+   await frame.waitForSelector('#piqo-survey:not([hidden])');
+   await waitForSurveyMotion();
+ };
  await frame.waitForFunction(()=>Boolean(window.test));
  assert.equal(await frame.evaluate(()=>window.test.store.piqoSurveyV2),undefined,'A hidden iframe cannot claim a survey');
  await page.$eval('iframe',el=>el.style.display='block');
+ assert.equal(await frame.$eval('#piqo-survey',el=>el.hidden),true);
  await frame.waitForFunction(()=>!document.getElementById('piqo-survey').hidden);
  await waitForSurveyMotion();
  await mkdir(new URL('../dist/qa/',import.meta.url),{recursive:true});
@@ -76,8 +87,7 @@ try {
  assert.equal(result.store.piqoSurveyV2.first.closed,true);assert.deepEqual(result.wire[0],result.wire[1]);assert.equal(result.wire.length,2);
  await frame.evaluate(()=>window.piqoOfferSurvey(null));
  assert.equal(await frame.$eval('#piqo-survey',el=>el.hidden),true);
- await frame.evaluate(()=>window.piqoOfferSurvey('second',1));
- await waitForSurveyMotion();
+ await nextSurvey('second');
  assert.equal(await frame.$eval('#piqo-survey',el=>el.hidden),false);
  assert.equal(await frame.$eval('#survey-reason',el=>el.value),'');
  await frame.click('[data-vote=yes]');
@@ -88,17 +98,14 @@ try {
  assert.equal(await frame.$eval('.survey-heading [role=status]',el=>el.nextElementSibling.hasAttribute('data-dismiss')),true);
  assert.equal(await frame.$eval('#piqo-survey',el=>el.hidden),false);
  await frame.waitForSelector('#piqo-survey[hidden]',{timeout:4000});
- await frame.evaluate(()=>window.piqoOfferSurvey('third',1));
- await waitForSurveyMotion();
+ await nextSurvey('third');
  assert.equal(await frame.$eval('#survey-title',el=>el.hidden),false);
- assert.equal(await frame.$eval('[data-dismiss]',el=>el.hidden),true);
- await frame.click('[data-vote=no]');
+ assert.equal(await frame.$eval('[data-dismiss]',el=>el.hidden),false);
  await frame.click('[data-dismiss]');
  await frame.waitForFunction(()=>window.test.store.piqoSurveyV2.third.closed);
  await frame.evaluate(async()=>{await window.piqoOfferSurvey(null);await window.piqoOfferSurvey('third',1);});
  assert.equal(await frame.$eval('#piqo-survey',el=>el.hidden),true);
- await frame.evaluate(()=>window.piqoOfferSurvey('fourth',1,false));
- await waitForSurveyMotion();
+ await nextSurvey('fourth',false);
  assert.equal(await frame.$eval('#piqo-survey',el=>el.hidden),false);
  await frame.click('[data-vote=no]');
  await waitForSurveyMotion();
@@ -107,8 +114,7 @@ try {
  await frame.click('button[type=submit]');
  await frame.waitForFunction(()=>document.querySelector('[role=status]').textContent.includes('ثبت شد'));
  assert.equal(await frame.evaluate(()=>window.test.wire.at(-1).reason),'هیچ پیشنهادی پیدا نشد');
- await frame.evaluate(()=>window.piqoOfferSurvey('fifth',1));
- await waitForSurveyMotion();
+ await nextSurvey('fifth');
  await frame.click('[data-vote=no]');
  await waitForSurveyMotion();
  await frame.click('button[type=submit]');

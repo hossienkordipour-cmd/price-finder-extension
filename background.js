@@ -438,7 +438,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       chrome.storage.local.get(key).then(data => {
         const state = data[key];
         if (state?.searchId && state.searchId === message.searchId && !state.isLoading && Array.isArray(state.searchResults)) {
-          return survey?.claim(state.searchId);
+          return survey?.schedule(state.searchId, message.eligible === true);
         }
       }).then(result => sendResponse(result || {})).catch(() => sendResponse({}));
       return true;

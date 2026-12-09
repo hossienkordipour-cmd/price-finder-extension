@@ -44,3 +44,39 @@ assert.equal(Object.hasOwn(requests[2], 'searchId'), false);
 assert.equal(store[SURVEY_KEY].third.closed, true);
 assert.ok((await restarted.claim('fourth')).survey_id);
 console.log('Survey: one vote per search, legacy state ignored, independent dismissal, and durable retry passed');
+
+const scheduleStore = {};
+let clock = Date.now();
+let draw = 0.25;
+const scheduleOptions = {
+  ...options,
+  storage: {
+    async get(key) { return structuredClone({ [key]: scheduleStore[key] }); },
+    async set(values) { Object.assign(scheduleStore, structuredClone(values)); },
+  },
+  now: () => clock,
+  random: () => draw,
+};
+const scheduled = createSurvey(scheduleOptions);
+assert.equal(await scheduled.schedule('one', true), null);
+assert.equal(await scheduled.schedule('one', true), null);
+assert.equal(await scheduled.schedule('two', true), null);
+assert.equal(await scheduled.schedule('three'), null);
+assert.equal(await scheduled.schedule('three', true), null);
+draw = 0;
+assert.equal(await scheduled.schedule('three', true), null, 'A rejected search is never sampled again');
+const [invitation, simultaneous] = await Promise.all([
+  scheduled.schedule('four', true), scheduled.schedule('five', true),
+]);
+assert.ok(invitation.survey_id);
+assert.equal(simultaneous, null);
+const resumed = createSurvey(scheduleOptions);
+assert.equal(await resumed.schedule('four', true), null, 'Reopening does not redisplay the invitation');
+clock += 7 * 86400000 - 1;
+assert.equal(await resumed.schedule('six', true), null);
+clock += 1;
+const afterCooldown = await resumed.schedule('seven', true);
+assert.ok(afterCooldown.survey_id, 'An unanswered prompt still enforces exactly seven days of cooldown');
+await resumed.dismiss('seven', afterCooldown.survey_id);
+assert.equal(await resumed.schedule('eight', true), null);
+console.log('Survey schedule: warmup, sampling, one decision per search, concurrent requests and weekly cooldown passed');

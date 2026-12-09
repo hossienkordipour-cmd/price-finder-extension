@@ -19,6 +19,15 @@
   let current = null;
   let closeTimer;
   let panelVisible = window.parent === window;
+  let resultsVisible = false;
+  let resultClicked = false;
+  let exposureTimer;
+  const results = document.getElementById('results-list');
+  const canOffer = () => panelVisible && document.visibilityState === 'visible' &&
+    !document.body.classList.contains('guide-view-open');
+  const schedule = (entry, eligible) => chrome.runtime.sendMessage({
+    type: 'SURVEY_CLAIM', searchId: entry.searchId, tabId: entry.tabId, eligible,
+  });
 
   const activity = () => {
     if (panelVisible && document.visibilityState === 'visible') {
@@ -36,7 +45,7 @@
     if (sent && status.parentElement !== heading) heading.insertBefore(status, dismiss);
     if (!sent && status.parentElement === heading) form.after(status);
     yes.disabled = no.disabled = locked;
-    dismiss.hidden = !entry.choice;
+    dismiss.hidden = false;
     dismiss.disabled = busy;
     yes.setAttribute('aria-pressed', String(entry.choice === 'yes'));
     no.setAttribute('aria-pressed', String(negative));
@@ -54,13 +63,15 @@
 
   async function offer() {
     const entry = current;
-    if (!entry || entry.claimed || entry.claiming || !panelVisible || document.visibilityState !== 'visible' || document.body.classList.contains('guide-view-open')) return;
+    if (!entry || entry.claimed || entry.claiming || !canOffer()) return;
     entry.claiming = true;
     try {
-      const result = await chrome.runtime.sendMessage({ type: 'SURVEY_CLAIM', searchId: entry.searchId, tabId: entry.tabId });
+      await entry.registered;
+      if (current !== entry || !canOffer()) return;
+      const result = await schedule(entry, true);
       if (current !== entry) return;
       entry.claimed = true;
-      if (!result?.survey_id) return;
+      if (!result?.survey_id || !canOffer()) return;
       entry.id = result.survey_id;
       entry.payload = result.pending;
       entry.choice = result.pending?.answer;
@@ -88,20 +99,53 @@
     }
   }
 
+  function trackExposure() {
+    if (!current || current.claiming || current.claimed || !canOffer() || !resultsVisible) {
+      clearTimeout(exposureTimer);
+      exposureTimer = undefined;
+      return;
+    }
+    if (resultClicked) {
+      void offer();
+    } else if (!exposureTimer) {
+      exposureTimer = setTimeout(() => {
+        exposureTimer = undefined;
+        if (resultsVisible) void offer();
+      }, 8000);
+    }
+  }
+
   window.piqoOfferSurvey = (searchId, tabId, hasResults = true) => {
     if (searchId !== current?.searchId) {
+      if (current) resultClicked = false;
       clearTimeout(closeTimer);
+      clearTimeout(exposureTimer);
+      exposureTimer = undefined;
       box.hidden = true;
       current = searchId ? { searchId, tabId, hasResults } : null;
+      if (current) current.registered = schedule(current, false).catch(() => {});
     }
-    return offer();
+    if (!searchId) resultClicked = false;
+    trackExposure();
   };
+  if (results) {
+    new IntersectionObserver(([entry]) => {
+      resultsVisible = entry.isIntersecting && entry.intersectionRect.width > 0 && entry.intersectionRect.height > 0;
+      trackExposure();
+    }).observe(results);
+    results.addEventListener('click', event => {
+      if (!event.target.closest('a[href]') || !canOffer()) return;
+      resultClicked = true;
+      if (current) void offer();
+    });
+  }
   new IntersectionObserver(entries => {
     panelVisible = entries.some(entry => entry.isIntersecting && entry.intersectionRect.width > 0 && entry.intersectionRect.height > 0);
-    if (panelVisible) { activity(); void offer(); }
+    if (panelVisible) activity();
+    trackExposure();
   }).observe(document.documentElement);
-  document.addEventListener('visibilitychange', () => { activity(); void offer(); });
-  document.getElementById('guide-nav-btn')?.addEventListener('click', () => queueMicrotask(offer));
+  document.addEventListener('visibilitychange', () => { activity(); trackExposure(); });
+  document.getElementById('guide-nav-btn')?.addEventListener('click', () => queueMicrotask(trackExposure));
 
   async function send(entry) {
     if (!entry?.id || entry.busy || entry.sent) return;
