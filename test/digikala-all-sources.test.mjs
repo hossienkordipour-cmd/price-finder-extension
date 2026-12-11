@@ -25,3 +25,52 @@ assert.equal(dk[0].price, 19668000);
 assert.equal(dk[0].url, signed);
 assert.equal(results.find(x => x.store === 'اسنپ‌شاپ')?.price, 19490000);
 console.log('All Digikala sources corrected before progress, merged by DKP; SnappShop unchanged');
+
+let releaseAffiliate;
+const affiliateResponse = new Promise(resolve => { releaseAffiliate = resolve; });
+context.searchPiqoApi = async () => affiliateResponse;
+context.searchDigipay = async () => [{
+  name, store: 'دیجی‌کالا', price: 19_668_000, url, availability: true,
+}];
+context.fetchWithTimeout = async () => ({ok: false, status: 503});
+let firstProgress;
+const started = new Promise(resolve => { firstProgress = resolve; });
+const partialResults = [];
+const finished = context.searchPricesFromStores({name}, items => {
+  partialResults.push(Array.from(items));
+  firstProgress();
+});
+await started;
+assert.ok(partialResults.every(items => !items.some(item => item.store === 'دیجی‌کالا')));
+releaseAffiliate([
+  { name: 'نام ناهماهنگ افیلیو', store: 'دیجی کالا', price: 1, url: signed,
+    sourceUrl: url, source: 'affilio', availability: true, isAffiliate: true },
+  { name, store: 'دیجی کالا', price: 1, url: signed.replace('21372366', '11111111'),
+    sourceUrl: url, source: 'affilio', availability: true, isAffiliate: true },
+]);
+const corrected = (await finished).filter(item => item.store === 'دیجی‌کالا');
+assert.equal(corrected.length, 1);
+assert.equal(corrected[0].url, signed);
+assert.equal(corrected[0].price, 19_668_000);
+assert.equal(corrected[0].isAffiliate, true);
+console.log('Exact affiliate destination survives rejected listing metadata and is present on first render');
+
+const phoneName = 'تلفن رومیزی آلکاتل مدل ORIGIN POP VOICE';
+const phoneUrl = 'https://www.digikala.com/product/dkp-11411577/';
+const phoneAffiliate = 'https://publisher.affilio.ir/click?p=' + encodeURIComponent(phoneUrl);
+const queries = [];
+context.searchDigikala = async () => [{name: phoneName, store: 'دیجی‌کالا',
+  price: 13_900_000, url: phoneUrl, availability: true,
+  priceSource: 'digikala-product-api', priceVerified: true, variantId: 12}];
+context.searchDigipay = async () => [];
+context.searchPiqoApi = async query => {
+  queries.push(query);
+  if (query === 'ORIGIN POP VOICE') return [{name: phoneName, store: 'دیجی‌کالا', source: 'affilio',
+    url: phoneAffiliate, sourceUrl: phoneUrl, price: 1, isAffiliate: true, availability: true}];
+  return [{name: phoneName, store: 'اسنپ‌شاپ', source: 'affilio',
+    url: 'https://aflo.ir/example', price: 13_900_000, isAffiliate: true, availability: true}];
+};
+const phone = await context.searchPricesFromStores({name: phoneName, source: 'technolife'});
+assert.equal(queries.filter(query => query === 'ORIGIN POP VOICE').length, 1);
+assert.equal(phone.find(result => result.store === 'دیجی‌کالا')?.url, phoneAffiliate);
+console.log('Multi-word model fallback finds the phone link from a different store page');

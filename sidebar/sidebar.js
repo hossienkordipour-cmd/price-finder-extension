@@ -404,6 +404,8 @@ function formatPrice(p) {
 }
 
 function generateCardHtml(item, isBase = false) {
+  const plusPrice = isBase && item.source === 'digikala' ? item.plusPrice : null;
+  const displayedPrice = item.price || plusPrice;
   let discountHtml = "";
   if (!isBase && !item.suppressSavings && currentProduct && currentProduct.price && item.price < currentProduct.price) {
     const diff = Math.round(((currentProduct.price - item.price) / currentProduct.price) * 100);
@@ -429,9 +431,9 @@ function generateCardHtml(item, isBase = false) {
         <div class="card-store-row">
           <div class="card-store">${isBase ? item.store : storeText}</div>
         </div>
-        ${item.price && item.price > 0 ? `
+        ${displayedPrice && displayedPrice > 0 ? `
         <div class="card-bottom">
-          <div class="card-price">${formatPrice(item.price)}<span>تومان</span></div>
+          <div class="card-price">${formatPrice(displayedPrice)}<span>تومان</span></div>
           ${discountHtml ? discountHtml.replace('class="card-discount"', 'class="card-discount bottom-discount"') : ''}
         </div>
         ` : ''}

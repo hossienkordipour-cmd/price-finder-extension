@@ -104,6 +104,23 @@ try {
   await page.waitForFunction(()=>window.detected.at(-1).product.price===null,{timeout:3000});
   console.log('PASS: unavailable mobile offer stays unknown');
 
+  await page.evaluate(() => {
+    document.querySelector('#selected-offer').innerHTML = `<section>
+      <dds-price-group>
+        <dds-price slot="original-price" unit="toman" variant="original">۲,۷۸۰,۰۰۰</dds-price>
+        <dds-price slot="price" unit="toman" variant="price">۲,۶۴۱,۰۰۰</dds-price>
+      </dds-price-group>
+      <p>ویژه اعضای پلاس</p><div><button>عضویت در پلاس</button></div>
+    </section>`;
+  });
+  await page.waitForFunction(() => window.detected.at(-1).product.plusPrice === 2_641_000, {timeout: 3000});
+  assert.equal(await page.evaluate(() => window.detected.at(-1).product.price), null);
+  await page.evaluate(() => document.querySelector('#selected-offer dds-price[slot="price"]').textContent = '۲,۶۰۰,۰۰۰');
+  await page.waitForFunction(() => window.detected.at(-1).product.plusPrice === 2_600_000, {timeout: 3000});
+  await page.evaluate(() => document.querySelector('#selected-offer dds-price[slot="price"]').remove());
+  await page.waitForFunction(() => window.detected.at(-1).product.plusPrice === null, {timeout: 3000});
+  console.log('PASS: selected Plus-only price refreshes without borrowing original or other prices');
+
   const panel=await browser.newPage();
   const panelHtml=await readFile(new URL('../sidebar/sidebar.html',import.meta.url),'utf8');
   const panelScript=await readFile(new URL('../sidebar/sidebar.js',import.meta.url),'utf8');
@@ -120,6 +137,15 @@ try {
   assert.equal(await panel.$eval('#current-product .card-title',el=>el.textContent),'R50i');
   await panel.evaluate(()=>window.onPiqoMessage({type:'PRODUCT_METADATA_UPDATED',tabId:1,requestId:1,product:{name:'R50i',store:'دیجی‌کالا',price:3003100}}));
   assert.ok((await panel.$eval('#current-product',el=>el.textContent)).includes((3003100).toLocaleString('fa-IR')));
+  await panel.evaluate(() => window.onPiqoMessage({type:'PRODUCT_METADATA_UPDATED', tabId:1, requestId:1,
+    product:{name:'GS7', source:'digikala', store:'دیجی‌کالا', price:null, plusPrice:2_641_000}}));
+  const plusCard = await panel.$eval('#current-product .card-price', element => element.textContent);
+  assert.equal(plusCard, `${(2_641_000).toLocaleString('fa-IR')}تومان`);
+  await panel.evaluate(() => window.onPiqoMessage({type:'PRODUCT_METADATA_UPDATED', tabId:1, requestId:1,
+    product:{name:'GS7', source:'digikala', store:'دیجی‌کالا', price:2_780_000, plusPrice:2_641_000}}));
+  const regularCard = await panel.$eval('#current-product .card-price', element => element.textContent);
+  assert.ok(regularCard.includes((2_780_000).toLocaleString('fa-IR')));
+  assert.ok(!regularCard.includes('اعضای پلاس'));
   await panel.evaluate(()=>window.onPiqoMessage({type:'PRODUCT_METADATA_UPDATED',tabId:1,requestId:1,product:{name:'R50i',store:'دیجی‌کالا',price:null}}));
   assert.equal(await panel.$('#current-product .card-price'), null);
   assert.equal(await panel.$eval('#current-product .card-title',el=>el.textContent),'R50i');

@@ -762,6 +762,7 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
   const searchName = buildSearchQuery(product.name);
   console.log("[قیمت‌یاب] عبارت جستجو:", searchName);
 
+  const digikalaPromise = searchDigikala(searchName, trace);
   // Query Affilio with multiple variations to bypass its fragile search engine
   const rawPrefix = product.name.split(' ').slice(0, 6).join(' '); // First 6 words (broad search)
   const affilioPromise = Promise.allSettled([
@@ -780,13 +781,28 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
     const shortPrefix = product.name.replace(/["'«»“”]/g, '').trim().split(/\s+/).slice(0, 3).join(' ');
     const model = (product.name.match(/[A-Za-z0-9]+(?:[-_/][A-Za-z0-9]+)*/g) || [])
       .find(token => token.length >= 4 && /[A-Za-z]/.test(token) && /\d/.test(token));
-    const fallbackQuery = model || shortPrefix;
+    const modelPhrase = product.name.match(/\b[A-Z\d][A-Z\d-]*(?:\s+[A-Z\d][A-Z\d-]*)+\b/i)?.[0];
+    const fallbackQuery = model || modelPhrase || shortPrefix;
     const pageDkp = getDigikalaProductId(product);
     const needsProductLink = pageDkp && !combined.some(offer => getDigikalaProductId(offer) === pageDkp);
     if ((!combined.length || needsProductLink) && results.every(res => res.status === 'fulfilled')
       && fallbackQuery && ![searchName, product.name, rawPrefix].includes(fallbackQuery)) {
       try { combined.push(...await searchPiqoApi(fallbackQuery, trace)); }
       catch { /* Direct-store results remain usable if fallback is unavailable. */ }
+    } else if (!pageDkp && results.some(res => res.status === 'fulfilled')) {
+      // A product opened on another site can have a multi-word model that the feed
+      // only finds without the surrounding product title.
+      if (modelPhrase && ![searchName, product.name, rawPrefix].includes(modelPhrase)) {
+        const linkedIds = new Set(combined.map(getDigikalaProductId).filter(Boolean));
+        const directOffers = await digikalaPromise.catch(() => []);
+        if (directOffers.some(offer => {
+          const id = getDigikalaProductId(offer);
+          return id && !linkedIds.has(id);
+        })) {
+          try { combined.push(...await searchPiqoApi(modelPhrase, trace)); }
+          catch { /* Direct-store results remain usable if fallback is unavailable. */ }
+        }
+      }
     }
     // Deduplicate by URL to avoid huge arrays
     const unique = new Map();
@@ -838,7 +854,7 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
     { name: "تکنولایف", source: 'technolife', p: tlPromise },
     { name: "خانومی", source: 'khanoumi', p: khPromise },
     { name: "گوشی شاپ", source: 'gooshishop', p: gsPromise },
-    { name: "دیجی‌کالا", source: 'digikala', p: searchDigikala(searchName, trace) },
+    { name: "دیجی‌کالا", source: 'digikala', p: digikalaPromise },
     { name: "ترب", source: 'torob', p: searchTorob(searchName, trace) },
     { name: "ایمالز", source: 'emalls', p: searchEmalls(searchName, trace) },
     { name: "باسلام", source: 'basalam', p: searchBasalam(searchName, trace) },
@@ -850,6 +866,8 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
   ];
 
   const allValidResults = [];
+  const affiliateByDkp = new Map();
+  let affiliateLinksPending = true;
   const verifyDigikalaOffer = createDigikalaOfferVerifier(trace && typeof diagnosticFetch === 'function' ? diagnosticFetch(fetchWithTimeout, trace) : fetchWithTimeout);
 
   const filterAndScore = (r, reject) => {
@@ -873,54 +891,31 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
     return { ...r, matchScore: match.score, matchConfidence: match.confidence, condition: isUsed ? "used" : "new" };
   };
 
-      const sortAndDedupe = (results) => {
-    const affiliateByDkp = new Map();
-    for (const offer of results) {
-      if (!offer.originalAffiliateUrl && (offer.source !== 'affilio' || offer.isMerged || !['دیجی کالا', 'دیجی‌کالا'].includes(offer.store))) continue;
-      const dkp = getDigikalaProductId(offer);
-      if (dkp) affiliateByDkp.set(dkp, { ...offer, url: offer.originalAffiliateUrl || offer.url });
-    }
-    // Normalize labels without deriving tracking URLs from another offer.
-    results.forEach(item => {
-      if (item.store === "دیجی کالا") item.store = "دیجی‌کالا";
-      if (item.store === "اسنپ شاپ") item.store = "اسنپ‌شاپ";
-      
-    });
-
+  const sortAndDedupe = (results) => {
     const uniqueByKey = new Map();
 
-    results.forEach(item => {
+    results.forEach(result => {
+      const item = { ...result };
       if (item.store === "دیجی کالا") item.store = "دیجی‌کالا";
       if (item.store === "اسنپ شاپ") item.store = "اسنپ‌شاپ";
-      
-      const isTargetStore = item.store === "دیجی‌کالا" || item.store === "اسنپ‌شاپ";
 
-      if (item.store === 'دیجی‌کالا' && item.priceSource === 'digikala-product-api') {
-        const dkp = (item.sourceUrl || item.url || '').match(/dkp-(\d+)/i)?.[1];
-        const affiliate = affiliateByDkp.get(dkp);
-        if (affiliate) {
+      const isDigikala = item.store === 'دیجی‌کالا';
+      const dkp = isDigikala ? getDigikalaProductId(item) : null;
+      if (isDigikala) {
+        const affiliateUrl = affiliateByDkp.get(dkp);
+        if (item.source === 'affilio' && (!item.priceVerified || !affiliateUrl)) return;
+        if (/torob\.com|emalls\.ir/.test(item.url)) return;
+        if (affiliateUrl) {
           item.sourceUrl ||= item.url;
-          item.url = affiliate.url; // Preserve the supplied signed tracking link exactly.
+          item.url = affiliateUrl;
+          item.originalAffiliateUrl = affiliateUrl;
           item.isAffiliate = true;
           item.source = 'affilio';
           item.isMerged = true;
+        } else if (affiliateLinksPending) {
+          return;
         }
       }
-
-      if (isTargetStore) {
-        // Only Digikala relies on direct results here. Preserve SnappShop's
-        // original Affilio offers and their supplied tracking links.
-        if (item.store === "دیجی‌کالا" && item.source === "affilio" && !item.isMerged && !item.priceVerified) return;
-        
-        // 2. Digikala specific deduplication
-        if (item.store === "دیجی‌کالا") {
-            if (item.url && (item.url.includes("torob.com") || item.url.includes("emalls.ir"))) return;
-            
-        }
-
-      }
-
-      const dkp = item.store === 'دیجی‌کالا' ? getDigikalaProductId(item) : null;
       const key = dkp ? 'digikala|' + dkp : item.store + "|" + normalizeProductText(item.name) + "|" + item.price;
       const existing = uniqueByKey.get(key);
       const rank = offer => Number(offer.priceVerified === true) * 4 + Number(Boolean(offer.originalAffiliateUrl)) * 2 + Number(Boolean(offer.isAffiliate));
@@ -937,6 +932,20 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
   const wrappedPromises = promises.map(req => 
     req.p.then(async res => {
       logApiResults(req.name, res.length);
+      if (req.source === 'affilio') {
+        // Signed links and listing prices are independent. Collect links before price validation.
+        for (const offer of res) {
+          if (!offer.isAffiliate || !['دیجی کالا', 'دیجی‌کالا'].includes(offer.store)) continue;
+          try {
+            const tracking = new URL(offer.url);
+            if (tracking.origin !== 'https://publisher.affilio.ir' || tracking.username || tracking.password) continue;
+            const id = getDigikalaProductId({url: tracking.searchParams.get('p')});
+            const listedId = getDigikalaProductId({url: offer.sourceUrl});
+            if (id && (!listedId || listedId === id)) affiliateByDkp.set(id, offer.url);
+          } catch { /* An invalid tracking link cannot be attached. */ }
+        }
+        affiliateLinksPending = false;
+      }
       const checked = await Promise.all(res.map(offer => verifyDigikalaOffer(offer, req.name)));
       const rejected = {};
       const reject = reason => {
@@ -949,6 +958,10 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
       if (onProgress) onProgress(sortAndDedupe(allValidResults));
       return valid;
     }).catch(err => {
+      if (req.source === 'affilio') {
+        affiliateLinksPending = false;
+        if (onProgress) onProgress(sortAndDedupe(allValidResults));
+      }
       trace?.source({ source: req.source, status: 'failed', result_count: null, accepted_count: null, cache: 'network' });
       logApiResults(req.name, 0, { error: err.message });
       return [];

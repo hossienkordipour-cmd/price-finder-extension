@@ -170,7 +170,7 @@
     const product = priceProbeProduct;
     const loading = document.readyState !== 'complete' || Boolean(document.querySelector('main[aria-busy="true"], [data-testid="product-loading"], [data-cro="pdp-loading"]'));
     respond({ open: Boolean(open), loading, opening: frame?.piqoPriceOpening || null,
-      page_url: location.href, product, ...((open && !loading && globalThis.piqoPriceEvidence?.probe(product)) || {eligible:false,evidence:'unknown'}) });
+      page_url: location.href, product, ...((open && !loading && !product?.plusPrice && globalThis.piqoPriceEvidence?.probe(product)) || {eligible:false,evidence:'unknown'}) });
   });
   let detectionTimer = null;
   let metadataTimer = null;
@@ -285,7 +285,7 @@ if (product && product.name) {
       product.sourceUrl = getPrivacySafePageUrl();
       priceProbeProduct = product;
       clearInterval(detectionInterval);
-      const detectionKey = `${product.sourceUrl || location.href}|${product.name}|${product.price || ""}|${product.variantId || ""}|${product.image || ""}`;
+      const detectionKey = `${product.sourceUrl || location.href}|${product.name}|${product.price || ""}|${product.plusPrice || ""}|${product.variantId || ""}|${product.image || ""}`;
       if (detectionKey !== lastDetectedKey) {
         console.log("[قیمت‌یاب] محصول:", product.name);
         lastDetectedKey = detectionKey;
@@ -312,42 +312,75 @@ if (product && product.name) {
   // ==============================
   // دیجی‌کالا
   // ==============================
-  function getDigikalaSelectedOffer() {
-    const isVisible = (element) => {
-      if (!element?.getClientRects().length) return false;
-      for (let parent = element; parent; parent = parent.parentElement) {
-        const style = window.getComputedStyle(parent);
-        if (style.display === 'none' || style.visibility === 'hidden' || parent.getAttribute('aria-hidden') === 'true') return false;
+  const digikalaPriceSelector = '[data-testid="price-final"], dds-price[slot="price"][variant="price"], [data-theme-animation="price-container"]';
+
+  function isDigikalaOfferVisible(element) {
+    if (!element?.getClientRects().length) return false;
+    for (let parent = element; parent; parent = parent.parentElement) {
+      const style = window.getComputedStyle(parent);
+      if (style.display === 'none' || style.visibility === 'hidden' || parent.getAttribute('aria-hidden') === 'true') return false;
+    }
+    return true;
+  }
+
+  function getDigikalaOfferPrice(candidates) {
+    const prices = new Set();
+    for (const element of candidates) {
+      if (element.closest('del, s, .line-through') || window.getComputedStyle(element).textDecoration.includes('line-through')) continue;
+      const container = element.parentElement;
+      const iconUnit = container?.querySelector('dds-icon[name="value-toman"]') ? 'تومان' : '';
+      const unit = element.getAttribute('unit') || iconUnit || container?.textContent || '';
+      if (!/(?:تومان|ریال|\birr\b|\birt\b|\brial\b|\btoman\b)/i.test(unit)) continue;
+      const price = parsePriceInTomans(element.textContent, unit);
+      if (price > 0) prices.add(price);
+    }
+    return prices.size === 1 ? prices.values().next().value : null;
+  }
+
+  function getDigikalaPlusPrice() {
+    const normalizeLabel = text => text.replace(/[\s\p{M}\u200c\u200d\u200e\u200f]+/gu, '');
+    const actions = [...document.querySelectorAll('button, dds-button, a[href], [role="button"]')].filter(element =>
+      (normalizeLabel(element.getAttribute('aria-label') || '') === 'عضویتدرپلاس' || normalizeLabel(element.textContent) === 'عضویتدرپلاس') &&
+      !element.matches(':disabled, [disabled], [aria-disabled="true"]') && isDigikalaOfferVisible(element));
+    const prices = new Set();
+    for (const action of actions) {
+      for (let scope = action.parentElement; scope && !scope.matches('main, body'); scope = scope.parentElement) {
+        if (actions.some(other => other !== action && scope.contains(other))) break;
+        const label = [...scope.querySelectorAll('span, p, div, dds-text')].find(element =>
+          normalizeLabel(element.textContent) === 'ویژهاعضایپلاس' && isDigikalaOfferVisible(element));
+        if (!label) continue;
+        const candidates = [...scope.querySelectorAll(digikalaPriceSelector)].filter(isDigikalaOfferVisible);
+        if (!candidates.length) {
+          if (scope.querySelector('dds-price-group')) break;
+          continue;
+        }
+        const price = getDigikalaOfferPrice(candidates);
+        if (price) prices.add(price);
+        break;
       }
-      return true;
-    };
+    }
+    return prices.size === 1 ? prices.values().next().value : null;
+  }
+
+  function getDigikalaSelectedOffer() {
     const buttons = document.querySelectorAll('[data-cro-id="pdp-add-to-cart"], [data-cro-id="pdp-mini-add-to-cart"]');
-    const primary = [...buttons].find(button => button.getAttribute('data-cro-id') === 'pdp-add-to-cart' && isVisible(button));
+    const primary = [...buttons].find(button => button.getAttribute('data-cro-id') === 'pdp-add-to-cart' && isDigikalaOfferVisible(button));
     for (const button of primary ? [primary] : buttons) {
-      if (!isVisible(button) || button.disabled) continue;
+      if (!isDigikalaOfferVisible(button) || button.disabled) continue;
       const variantId = button.getAttribute('data-add-to-cart-variant-id');
       for (let scope = button.parentElement; scope && scope !== document.body; scope = scope.parentElement) {
         // Stop before reaching a list of unrelated sellers or recommended products.
         if (scope.querySelectorAll('button[data-testid="add-to-cart"]').length > 1) break;
         // Desktop uses price-final / DDS; the mobile buy bar uses price-container.
         // Keep all three scoped to the selected cart button, never the whole page.
-        const candidates = [...scope.querySelectorAll('[data-testid="price-final"], dds-price[slot="price"][variant="price"], [data-theme-animation="price-container"]')].filter(isVisible);
+        const candidates = [...scope.querySelectorAll(digikalaPriceSelector)].filter(isDigikalaOfferVisible);
         if (!candidates.length) {
           // The selected offer's price group can briefly be empty while its
           // variant changes. Do not climb into the shipping section in that case.
           if (scope.querySelector('dds-price-group')) return {price: null, variantId};
           continue;
         }
-        const prices = candidates.map(element => {
-          if (element.closest('del, s, .line-through') || window.getComputedStyle(element).textDecoration.includes('line-through')) return null;
-          const container = element.parentElement;
-          const iconUnit = container?.querySelector('dds-icon[name="value-toman"]') ? 'تومان' : '';
-          const unit = element.getAttribute('unit') || iconUnit || container?.textContent || '';
-          if (!/(?:تومان|ریال|\birr\b|\birt\b|\brial\b|\btoman\b)/i.test(unit)) return null;
-          return parsePriceInTomans(element.textContent, unit);
-        }).filter(value => value > 0);
-        const uniquePrices = [...new Set(prices)];
-        return {price: uniquePrices.length === 1 ? uniquePrices[0] : null, variantId};
+        return {price: getDigikalaOfferPrice(candidates), variantId};
       }
       return {price: null, variantId};
     }
@@ -424,6 +457,7 @@ if (product && product.name) {
       name, image, source: "digikala", store: "دیجی‌کالا", sourceUrl: window.location.href,
       variantId: selectedOffer.variantId,
       price: price ? parsePriceInTomans(price, "تومان") : null,
+      plusPrice: price ? null : getDigikalaPlusPrice(),
     };
   }
 

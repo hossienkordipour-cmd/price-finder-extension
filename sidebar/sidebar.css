@@ -772,10 +772,16 @@ body {
   align-items: stretch;
 }
 
-.results-list.grid-view .card-image-wrapper {
+.results-list.grid-view .card-image-wrapper,
+.results-list.grid-view .skeleton-img {
   width: 100%;
-  height: 140px; 
-  border-radius: 12px;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.results-list.grid-view .card-img {
+  display: block;
+  object-fit: contain;
 }
 
 .results-list.grid-view .card-content {
@@ -834,11 +840,6 @@ body {
   padding: 4px;
   gap: 8px;
   align-items: stretch;
-}
-.results-list.grid-view .skeleton-img {
-  width: 100%;
-  height: 140px;
-  border-radius: 12px;
 }
 .results-list.grid-view .skeleton-content {
   margin-left: 0;
