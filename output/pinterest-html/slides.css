@@ -1,0 +1,63 @@
+@font-face { font-family: HaasGrotDispPinterest; font-weight: bold; src: url("assets/display-bold.otf") format("opentype"); }
+@font-face { font-family: HaasGrotDispPinterest; font-weight: normal; src: url("assets/display-roman.otf") format("opentype"); }
+@font-face { font-family: HaasGrotDispSpecial; font-weight: normal; src: url("assets/display-special.otf") format("opentype"); }
+@font-face { font-family: HaasGrotTextPinterest; font-weight: normal; src: url("assets/text-roman.otf") format("opentype"); }
+@font-face { font-family: HaasGrotTextPinterest; font-weight: bold; src: url("assets/text-bold.otf") format("opentype"); }
+@font-face { font-family: PinterestUIPro; font-weight: normal; src: url("assets/ui-regular.otf") format("opentype"); }
+@font-face { font-family: PinterestUIPro; font-weight: bold; src: url("assets/ui-bold.otf") format("opentype"); }
+@font-face { font-family: Ravi; font-weight: 400; src: url("assets/Ravi-Regular.ttf") format("truetype"); }
+@font-face { font-family: Ravi; font-weight: 700; src: url("assets/Ravi-Bold.ttf") format("truetype"); }
+
+:root {
+  color-scheme: light;
+  background: #f3f3f3;
+  color: #242424;
+  font-family: Arial, sans-serif;
+}
+
+body { margin: 0; }
+
+.slide-links, .source {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  padding: .375rem 1rem;
+}
+
+.slide-links a, .source a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: inherit;
+  text-underline-offset: .2em;
+}
+
+a:focus-visible { outline: 2px solid #111; outline-offset: 3px; }
+.language-link { font-weight: 700; }
+.language-link[lang="fa"], html[lang="fa"] { font-family: Ravi, Arial, sans-serif; }
+.language-link[lang="en"] { font-family: Arial, sans-serif; }
+
+.slide {
+  width: min(100%, 1920px);
+  margin: 0 auto 1rem;
+  background: white;
+  aspect-ratio: 16 / 9;
+}
+
+.slide > svg { display: block; width: 100%; height: auto; }
+.slide text { font-synthesis: none; font-kerning: none; }
+.slide text[font-family="HaasGrotDispPinterest"] {
+  font-family: HaasGrotDispPinterest, HaasGrotDispSpecial, Arial, sans-serif;
+}
+.slide text[font-family="HaasGrotTextPinterest"] { font-family: HaasGrotTextPinterest, Arial, sans-serif; }
+.slide text[font-family="PinterestUIPro"] { font-family: PinterestUIPro, Arial, sans-serif; }
+[lang="fa"] .slide text { font-family: Ravi, Arial, sans-serif; direction: rtl; }
+
+@page { size: 16in 9in; margin: 0; }
+
+@media print {
+  .slide-links, .source { display: none; }
+  .slide { margin: 0; width: 100%; break-inside: avoid; }
+  .slide:not(:last-child) { break-after: page; }
+}

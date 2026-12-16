@@ -1,0 +1,11 @@
+@font-face { font-family: Ravi; font-weight: 400; src: url("assets/Ravi-Regular.ttf") format("truetype"); }
+@font-face { font-family: Ravi; font-weight: 700; src: url("assets/Ravi-Bold.ttf") format("truetype"); }
+
+html, body { margin: 0; padding: 0; }
+body { background: white; }
+.slide-document > svg { display: block; width: 100%; height: auto; }
+.slide-document svg text { font-synthesis: none; font-kerning: none; }
+html[lang="fa"] .slide-document svg text { font-family: Ravi, sans-serif; direction: rtl; }
+.fa-slot { box-sizing: border-box; font-family: Ravi, Arial, sans-serif; line-height: 1.08; overflow-wrap: anywhere; }
+
+@page { size: 16in 9in; margin: 0; }

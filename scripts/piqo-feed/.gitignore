@@ -1,0 +1,7 @@
+local.json
+*.sqlite*
+preview.html
+preview.pid
+*.log
+monitor.json
+draft.json
