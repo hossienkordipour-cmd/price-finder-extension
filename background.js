@@ -12,7 +12,7 @@ import {
   normalizeProductText,
 } from './filters.js';
 import { parsePrice } from './price-utils.js';
-import { parseDigikalaVerifiedOffer, createDigikalaOfferVerifier, getDigikalaProductId } from './digikala-offer.js';
+import { digikalaSearchProducts, parseDigikalaVerifiedOffer, createDigikalaOfferVerifier, getDigikalaProductId } from './digikala-offer.js';
 import { needsMerchantPriceCheck, verifyDigipayMerchantOffer } from './merchant-price.js';
 import { getTabStateKey, TabSearchRegistry, getPageKey } from './tab-state.js';
 import {
@@ -105,7 +105,7 @@ async function fetchWithTimeout(resource, options = {}) {
     operation: logOperation,
   });
   try {
-    const response = await fetch(resource, {
+    const response = await fetchStoreResource(resource, {
       ...fetchOptions,
       signal: controller.signal  
     });
@@ -656,26 +656,53 @@ async function searchPrices(product, options = {}) {
 }
 
 
+const localStoreSearch = false;
+async function fetchStoreResource(resource, options) {
+  if (localStoreSearch) {
+    const url = new URL(resource);
+    const emalls = url.origin === 'https://emalls.ir' && url.pathname.includes('~skey~');
+    const master = url.origin === 'https://masterkala.com' && url.searchParams.get('route') === 'product/searchproduct';
+    if (emalls || master) {
+      const body = emalls ? decodeURIComponent(url.pathname.split('~skey~').slice(1).join('~skey~')) : JSON.parse(options.body).query;
+      try {
+        return await fetch('http://127.0.0.1:3086/' + (emalls ? 'emalls' : 'masterkala'), {
+          method: 'POST', body, headers: { 'X-Piqo-Dev': '1' }, credentials: 'omit',
+          redirect: 'error', signal: options.signal,
+        });
+      } catch (error) {
+        if (options.signal.aborted) throw error;
+        // Local helper is optional. Fall through to the normal store request.
+      }
+    }
+  }
+  return fetch(resource, options);
+}
+
 async function searchMasterKala(query, trace = null) {
   const monitoredFetch = trace && typeof diagnosticFetch === 'function' ? diagnosticFetch(fetchWithTimeout, trace) : fetchWithTimeout;
   try {
     const url = "https://masterkala.com/api/2.1.1.0.0/?route=product/searchproduct";
-    const reqData = { "v": "1.2", "query": query, "from": 0, "limit": 12, "filter": "" };
-    const res = await monitoredFetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(reqData)
-    }, 10000);
-    
-    if (!res.ok) return [];
-    const data = await res.json();
-    if (!data || !data.products) return [];
+    const lookup = async term => {
+      const res = await monitoredFetch(url, {
+        method: "POST",
+        logStore: "مسترکالا",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ v: "1.2", query: term, from: 0, limit: 12, filter: "" })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!Array.isArray(data?.products)) throw new Error('Invalid MasterKala response');
+      return data.products;
+    };
+    let products = await lookup(query);
+    const model = query.match(/[a-z0-9]+(?:-[a-z0-9]+)*/gi)?.find(t =>
+      t.length >= 4 && /[a-z]/i.test(t) && /\d/.test(t) && !/^\d+(gb|tb|mah|hz|mm)$/i.test(t));
+    if (!products.length && model && model !== query.trim()) products = await lookup(model);
 
     let results = [];
-    for (const item of data.products) {
-      const priceStr = item.pricewithdiscount || item.price || "0";
-      const price = parseInt(priceStr);
-      if (price <= 0) continue;
+    for (const item of products) {
+      const price = Number(item.pricewithdiscount) > 0 ? Number(item.pricewithdiscount) : Number(item.price);
+      if (!Number.isSafeInteger(price) || price <= 0 || !/^\d+$/.test(item.product_id) || !item.name) continue;
       
       const isAvailable = item.stock_status === "موجود" || parseInt(item.quantity) > 0;
       if (!isAvailable) continue;
@@ -692,7 +719,7 @@ async function searchMasterKala(query, trace = null) {
     }
     return results;
   } catch (e) {
-    return [];
+    throw new Error(`مسترکالا: ${e.message}`);
   }
 }
 
@@ -929,22 +956,21 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
     return unique;
   };
 
-  const wrappedPromises = promises.map(req => 
+  const collectLink = offer => {
+    if (!offer.isAffiliate || !['دیجی کالا', 'دیجی‌کالا'].includes(offer.store)) return;
+    try {
+      const tracking = new URL(offer.url);
+      if (tracking.origin !== 'https://publisher.affilio.ir' || tracking.username || tracking.password) return;
+      const id = getDigikalaProductId({url: tracking.searchParams.get('p')});
+      const listedId = getDigikalaProductId({url: offer.sourceUrl});
+      if (id && (!listedId || listedId === id)) affiliateByDkp.set(id, offer.url);
+    } catch { /* An invalid tracking link cannot be attached. */ }
+  };
+  const wrappedPromises = promises.map(req =>
     req.p.then(async res => {
       logApiResults(req.name, res.length);
       if (req.source === 'affilio') {
-        // Signed links and listing prices are independent. Collect links before price validation.
-        for (const offer of res) {
-          if (!offer.isAffiliate || !['دیجی کالا', 'دیجی‌کالا'].includes(offer.store)) continue;
-          try {
-            const tracking = new URL(offer.url);
-            if (tracking.origin !== 'https://publisher.affilio.ir' || tracking.username || tracking.password) continue;
-            const id = getDigikalaProductId({url: tracking.searchParams.get('p')});
-            const listedId = getDigikalaProductId({url: offer.sourceUrl});
-            if (id && (!listedId || listedId === id)) affiliateByDkp.set(id, offer.url);
-          } catch { /* An invalid tracking link cannot be attached. */ }
-        }
-        affiliateLinksPending = false;
+        res.forEach(collectLink);
       }
       const checked = await Promise.all(res.map(offer => verifyDigikalaOffer(offer, req.name)));
       const rejected = {};
@@ -953,7 +979,7 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
         return null;
       };
       const valid = checked.map(offer => filterAndScore({ ...offer, retrievalSource: req.source }, reject)).filter(Boolean);
-      trace?.source({ source: req.source, status: res.length ? 'success' : (trace.requests.some(r => r.source === req.source && !['success','empty'].includes(r.status)) ? 'failed' : ['emalls','digipay'].includes(req.source) ? 'parse_error' : 'empty'), result_count: res.length, accepted_count: valid.length, result_rejections: rejected, cache: 'network' });
+      trace?.source({ source: req.source, status: res.length ? 'success' : (trace.requests.some(r => r.source === req.source && !['success','empty'].includes(r.status)) ? 'failed' : req.source === 'digipay' ? 'parse_error' : 'empty'), result_count: res.length, accepted_count: valid.length, result_rejections: rejected, cache: 'network' });
       allValidResults.push(...valid);
       if (onProgress) onProgress(sortAndDedupe(allValidResults));
       return valid;
@@ -969,14 +995,25 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
   );
 
   await Promise.allSettled(wrappedPromises);
+  // Resolve missing links across all sources without importing unrelated listings.
+  const tried = new Set([searchName, product.name, rawPrefix]);
+  const titles = allValidResults.filter(item => {
+    const id = getDigikalaProductId(item);
+    return id && !affiliateByDkp.has(id) && item.name && !tried.has(item.name);
+  }).map(item => item.name);
+  await Promise.allSettled([...new Set(titles)].slice(0, 8).map(async title => {
+    const offers = await searchPiqoApi(title, trace, 5000);
+    offers.forEach(collectLink);
+  }));
+  affiliateLinksPending = false;
   return sortAndDedupe(allValidResults);
 }
 
-async function searchPiqoApi(productName, trace = null) {
+async function searchPiqoApi(productName, trace = null, timeout = 12000) {
   const monitoredFetch = trace && typeof diagnosticFetch === 'function' ? diagnosticFetch(fetchWithTimeout, trace) : fetchWithTimeout;
   const url = `${PIQO_API_BASE_URL}/v1/search?q=${encodeURIComponent(productName)}`;
   const response = await monitoredFetch(url, {
-    timeout: 12000,
+    timeout,
     logStore: "افیلیو",
     logOperation: "server-search",
     headers: { "Accept": "application/json" },
@@ -1208,7 +1245,7 @@ async function searchGooshishop(productName, trace = null) {
 async function searchDigikala(productName, trace = null) {
   const monitoredFetch = trace && typeof diagnosticFetch === 'function' ? diagnosticFetch(fetchWithTimeout, trace) : fetchWithTimeout;
   const query = encodeURIComponent(productName);
-  const response = await monitoredFetch(`https://api.digikala.com/v1/search/?q=${query}&page=1`, {
+  const response = await monitoredFetch(`https://api.digikala.com/discovery/api/v2/search?columns_per_page=2&page=1&q=${query}`, {
     logStore: "دیجی‌کالا",
     credentials: "include",
     headers: { "Accept": "application/json" }
@@ -1216,7 +1253,8 @@ async function searchDigikala(productName, trace = null) {
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
   const data = await response.json();
-  const products = data?.data?.products || [];
+  const products = digikalaSearchProducts(data);
+  if (!products) throw new Error('Invalid Digikala search response');
 
   const verified = await Promise.all(products.slice(0, 8).map(async item => {
     if (!Number.isSafeInteger(Number(item.id)) || Number(item.id) <= 0) return null;
@@ -1238,7 +1276,7 @@ async function searchDigikala(productName, trace = null) {
       availability: v?.status === "marketable",
     };
     try {
-      const detail = await monitoredFetch(`https://api.digikala.com/v2/product/${item.id}/`, {
+      const detail = await monitoredFetch(`https://api.digikala.com/product/v1/products/${item.id}/`, {
         timeout: 5000, logStore: 'دیجی‌کالا', logOperation: 'verify-offer',
         credentials: 'include', headers: { Accept: 'application/json' },
       });
@@ -1301,22 +1339,22 @@ async function searchEmalls(productName, trace = null) {
   const monitoredFetch = trace && typeof diagnosticFetch === 'function' ? diagnosticFetch(fetchWithTimeout, trace) : fetchWithTimeout;
   const query = encodeURIComponent(productName);
   try {
-    const url = `https://emalls.ir/لیست-قیمت/?Search=${query}`;
+    const url = `https://emalls.ir/لیست-قیمت~skey~${query}`;
     const response = await monitoredFetch(url, {
       logStore: "ایمالز",
-      headers: {
-        "Accept": "text/html",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0",
-        "Referer": "https://emalls.ir/"
-      }
+      headers: { "Accept": "text/html" }
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-    const html = await response.text();
+    const html = (await response.text()).replace(/&#(x[\da-f]+|\d+);/gi, (entity, value) => {
+      const code = /^x/i.test(value) ? parseInt(value.slice(1), 16) : Number(value);
+      return code >= 0x600 && code <= 0x6ff ? String.fromCodePoint(code) : entity;
+    });
     const results = [];
 
     // Split HTML into product blocks
-    const blocks = html.split('class="item product-block"');
+    const blocks = html.split(/class="item product-block"/i);
+    if (blocks.length === 1 && !html.includes('id="lblNoItem"')) throw new Error('Unknown product layout');
     
     // Skip the first chunk (header)
     for (let i = 1; i < blocks.length; i++) {
@@ -1326,24 +1364,23 @@ async function searchEmalls(productName, trace = null) {
       const nameMatch = block.match(/(?:alt|title)="([^"]{5,150})"/i);
       const name = nameMatch ? nameMatch[1].replace(/قیمت\s*/g, '').trim() : null;
       
-      // Extract price (any number followed by تومان)
-      const priceText = block.match(/([\d,۰-۹]{5,})\s*(?:تومان)/)?.[1];
+      const priceText = block.match(/class="prd-price"[^>]*>\s*<span[^>]*>\s*([\d,۰-۹٬٠-٩]+)\s*<\/span>/i)?.[1];
       
       // Extract URL (href starting with /)
-      const urlMatch = block.match(/href="(\/[^"]+)"/i);
+      const urlMatch = block.match(/href="(\/(?!\/)[^"]+~id~\d+)"/i);
       const urlPath = urlMatch ? urlMatch[1] : null;
       
       // Extract image (src containing emalls.ir/files or similar)
       const imgMatch = block.match(/src=["'](https?:\/\/[^"']+\.(?:jpg|png|webp|jpeg)[^"']*)["']/i);
       const img = imgMatch ? imgMatch[1] : "";
 
-      if (name && priceText) {
+      if (name && priceText && urlPath) {
         const price = parsePrice(priceText, "TOMAN");
         if (price > 0) {
           results.push({
             store: "ایمالز", storeColor: "#F5A623",
             name, price, originalPrice: price, discount: 0,
-            url: urlPath ? `https://emalls.ir${urlPath}` : url,
+            url: `https://emalls.ir${urlPath}`,
             image: img, rating: 0, reviewCount: 0, availability: true, condition: "new"
           });
         }

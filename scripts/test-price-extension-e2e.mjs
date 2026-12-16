@@ -68,6 +68,7 @@ try {
   console.log('PASS: extension installed in a disposable Chrome profile', extensionId);
   if(archive) {
     const worker=await browser.waitForTarget(target=>target.type()==='service_worker' && target.url().startsWith(`chrome-extension://${extensionId}/`));
+    await browser.waitForTarget(target=>target.type()==='page' && target.url()==='https://piqoo.ir/install-extension', {timeout:15000});
     const session=await worker.createCDPSession();
     await session.send('Fetch.enable');
     session.on('Fetch.requestPaused', async ({requestId,request})=>{
@@ -139,6 +140,8 @@ try {
     await page.goto('https://www.digikala.com/product/dkp-141244/',{waitUntil:'domcontentloaded',timeout:20000});
   }
   console.log('STEP: product page loaded');
+  await page.bringToFront();
+  await page.waitForFunction(()=>document.visibilityState==='visible');
   await page.waitForSelector('#piqo-main-btn',{timeout:30000});
   console.log('STEP: widget located');
   await page.evaluate(()=>document.querySelector('#piqo-main-btn').click());
@@ -150,8 +153,10 @@ try {
   if(archive && process.argv.includes('--mobile')) {
     await page.waitForFunction(()=>{
       const bounds=document.querySelector('#piqo-popup-iframe')?.getBoundingClientRect();
-      return bounds && Math.abs(bounds.width-window.innerWidth)<2 &&
-        Math.abs(bounds.bottom-window.innerHeight)<2 && bounds.top>0;
+      const viewport=window.visualViewport.width;
+      const visibleBottom=window.visualViewport.offsetTop+window.visualViewport.height;
+      return bounds && Math.abs(bounds.width-viewport)<2 &&
+        Math.abs(bounds.bottom-visibleBottom)<2 && bounds.top>0;
     },{timeout:10000});
     console.log('PASS: packaged extension opens as a mobile bottom sheet');
   }
@@ -165,6 +170,13 @@ try {
   }
   const deadline=Date.now()+35000;
   while(observations.length===0 && Date.now()<deadline) await new Promise(r=>setTimeout(r,250));
+  if (!observations.length) {
+    console.log('Missing observation context:', await panel.evaluate(async () => ({
+      visible: document.visibilityState,
+      tab: currentTabId,
+      probe: await chrome.runtime.sendMessage({type:'PRICE_PROBE', tabId:currentTabId})
+    })));
+  }
   assert.equal(observations[0]?.outcome,'success',JSON.stringify(observations));
   console.log('PASS: open visible panel sends a valid price observation',JSON.stringify(observations[0]));
   if(archive) {
@@ -233,6 +245,15 @@ try {
     await page.evaluate(()=>{document.querySelector('#selected-offer button').disabled=true;});
     await panel.waitForFunction(()=>!document.querySelector('#current-product .card-price'));
     console.log('PASS: an unavailable selected offer hides its price despite other seller prices');
+  }
+  if(archive) {
+    await panel.locator('::-p-aria([name="راهنما و سابقه"][role="button"])').click();
+    await Promise.all([
+      browser.waitForTarget(target=>target.type()==='page' && target.url()==='https://piqoo.ir/contact',{timeout:10000}),
+      panel.locator('::-p-aria([name="ارتباط با پشتیبانی"][role="link"])').click()
+    ]);
+    await page.bringToFront();
+    console.log('PASS: packaged support link opens the contact URL in a new tab');
   }
   await page.screenshot({path:path.join(scratch,'panel.png')});
   console.log('Evidence:',path.join(scratch,'panel.png'));

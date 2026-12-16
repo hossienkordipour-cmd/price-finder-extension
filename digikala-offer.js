@@ -1,5 +1,15 @@
 import { parsePrice } from './price-utils.js';
 
+export function digikalaSearchProducts(payload) {
+  const widgets = payload?.data?.widgets;
+  if (!Array.isArray(widgets)) return null;
+  const listings = widgets.filter(widget => widget?.type === 'vertical_product_listing');
+  if (listings.some(widget => !Array.isArray(widget.data?.widgets))) return null;
+  return listings.flatMap(widget => widget.data.widgets)
+    .filter(entry => entry?.type === 'product' && entry.data?.id)
+    .map(entry => entry.data);
+}
+
 export function getDigikalaProductId(offer) {
   for (const value of [offer?.url, offer?.sourceUrl]) {
     try {
@@ -34,7 +44,7 @@ export function createDigikalaOfferVerifier(fetchPage, { refresh = false } = {})
     if (!requests.has(id)) requests.set(id, schedule(async () => {
       try {
         // DigiCDN requires its connection cookie to complete the redirect.
-        const response = await fetchPage(`https://api.digikala.com/v2/product/${id}/`, {
+        const response = await fetchPage(`https://api.digikala.com/product/v1/products/${id}/`, {
           timeout: 5000, logStore: 'دیجی‌کالا', logOperation: 'verify-offer', credentials: 'include',
           headers: { Accept: 'application/json' },
         });

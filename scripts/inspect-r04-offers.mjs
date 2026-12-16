@@ -5,7 +5,7 @@ try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1440, height: 1000 });
   for (const url of ['https://api.piqoo.ir/v1/search?q=NA230',
-    'https://api.digikala.com/v2/product/15948785/',
+    'https://api.digikala.com/product/v1/products/15948785/',
     'https://www.digikala.com/product/dkp-15948785/']) {
     try {
       const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 25000 });

@@ -66,6 +66,10 @@ if (buildMode === "dev") {
     'export const PIQO_MONITORING_BASE_URL = "http://127.0.0.1:3000";',
   ));
   manifest.host_permissions.push('http://127.0.0.1:3000/*');
+  manifest.host_permissions.push('http://127.0.0.1:3086/*');
+  const background = path.join(outputDirectory, 'background.js');
+  await writeFile(background, (await readFile(background, 'utf8')).replace(
+    'const localStoreSearch = false;', 'const localStoreSearch = true;'));
   }
   manifest.name = onlineMonitoring?"پیکو | PIQO DEV ONLINE — مقایسه قیمت":"پیکو | PIQO DEV — مقایسه قیمت";
   manifest.short_name = onlineMonitoring?"PIQO DEV ONLINE":"PIQO DEV";

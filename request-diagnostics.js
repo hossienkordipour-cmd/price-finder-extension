@@ -1,4 +1,5 @@
 import { sourceForUrl, uuid, ERROR_CODES } from './diagnostics.js';
+import { digikalaSearchProducts } from './digikala-offer.js';
 
 function requestContext(value) {
   try {
@@ -7,7 +8,7 @@ function requestContext(value) {
     return { target_environment: local ? 'local' : owned ? 'production' : 'external',
       operation: owned && url.pathname === '/v1/search' ? 'piqo_search'
         : owned && url.pathname === '/v1/divar/search' ? 'divar_search'
-        : url.hostname === 'api.digikala.com' && /^\/v2\/product\/\d+\/$/.test(url.pathname) ? 'verify_offer' : 'store_search' };
+        : url.hostname === 'api.digikala.com' && /^\/(?:product\/v1\/products|v2\/product)\/\d+\/$/.test(url.pathname) ? 'verify_offer' : 'store_search' };
   } catch { return { target_environment: 'unknown', operation: 'unknown' }; }
 }
 
@@ -48,7 +49,7 @@ export function inspectPayload(source, url, data) {
   if (source === 'affilio' || source === 'divar') list = data?.results;
   else if (source === 'digikala') {
     if (path.includes('/product/')) return { valid: Boolean(data?.data?.product), count: null };
-    list = data?.data?.products;
+    list = digikalaSearchProducts(data);
   } else if (source === 'torob') list = data?.results;
   else if (source === 'khanoumi') list = data?.data?.products?.items;
   else if (source === 'gooshishop') list = data?.result?.Products;
