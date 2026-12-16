@@ -1,0 +1,4 @@
+[submodule "piqo-landing"]
+	path = piqo-landing
+	url = https://github.com/hossienkordipour-cmd/piqo-landing.git
+	branch = codex/landing-design-system-preview
