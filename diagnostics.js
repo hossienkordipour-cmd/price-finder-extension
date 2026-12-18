@@ -8,6 +8,10 @@ const productEvents = new Set(['results_viewed', 'offer_clicked', 'survey_shown'
 const statuses = new Set(['success', 'empty', 'timeout', 'http_error', 'parse_error', 'network_error', 'cancelled', 'partial_failure', 'failed', 'completed']);
 export const SOURCES = ['affilio', 'technolife', 'khanoumi', 'gooshishop', 'digikala', 'torob', 'emalls', 'basalam', 'divar', 'sheypoor', 'masterkala', 'digipay', 'kalaoma', 'unknown'];
 export const ERROR_CODES = ['HTTP_ERROR','NETWORK_ERROR','TIMEOUT','PARSE_ERROR','CANCELLED','AFFILIO_NOT_CONFIGURED','AFFILIO_TIMEOUT','AFFILIO_UPSTREAM_ERROR','AFFILIO_INVALID_RESPONSE','DIVAR_NOT_CONFIGURED','DIVAR_TIMEOUT','DIVAR_UPSTREAM_ERROR','INVALID_UPSTREAM_RESPONSE','UPSTREAM_RATE_LIMITED','UPSTREAM_ERROR','DIVAR_MCP_TIMEOUT','DIVAR_MCP_UNAVAILABLE'];
+const rejectionReasons = ['unavailable','invalid_link','invalid_price','price-outlier','model-mismatch',
+  'capacity-mismatch','brand-mismatch','product-type-mismatch','accessory-instead-of-product',
+  'accessory-type-mismatch','replica-mismatch','missing-model','missing-name','number-mismatch',
+  'variant-mismatch','quantity-mismatch','pack-count-mismatch','uncertain'];
 export function sourceForUrl(value) {
   try {
     const host = new URL(value).hostname;
@@ -38,9 +42,17 @@ export function safeEvent(input, version, now = Date.now()) {
   for (const key of ['duration_ms', 'result_count', 'accepted_count', 'displayed_count', 'http_status', 'first_result_ms']) {
     if (key in input) event[key] = Number.isFinite(input[key]) && input[key] >= 0 ? Math.round(input[key]) : null;
   }
+  if (input.event_name === 'source_finished' && input.rejection_counts &&
+      Number.isInteger(event.result_count) && Number.isInteger(event.accepted_count)) {
+    const counts = Object.entries(input.rejection_counts).filter(([reason, count]) =>
+      rejectionReasons.includes(reason) && Number.isInteger(count) && count > 0 && count <= 10000);
+    if (counts.length && counts.reduce((sum, [, count]) => sum + count, 0) === event.result_count - event.accepted_count) {
+      event.rejection_counts = Object.fromEntries(counts);
+    }
+  }
   return event;
 }
-export function createDiagnostics({ storage, version, endpoint, storageKey = DIAGNOSTICS_KEY, buildChannel = 'unknown', fetcher = fetch, now = Date.now }) {
+export function createDiagnostics({ storage, version, endpoint, storageKey = DIAGNOSTICS_KEY, buildChannel = 'unknown', includeRejectionCounts = false, fetcher = fetch, now = Date.now }) {
   let serial = Promise.resolve(), flushing = null;
   const locked = task => { const p = serial.catch(() => {}).then(task); serial = p; return p; };
   const fresh = rows => (Array.isArray(rows) ? rows : []).filter(r => now() - Date.parse(r.event.occurred_at) < MAX_AGE_MS && r.attempts < 5).slice(-MAX_EVENTS);
@@ -69,8 +81,15 @@ export function createDiagnostics({ storage, version, endpoint, storageKey = DIA
       if (!batch.length) return;
       let accepted = [];
       try {
+        // Older monitoring endpoints reject unknown fields for the entire batch.
+        const events = batch.map(({ event }) => {
+          if (includeRejectionCounts || !event.rejection_counts) return event;
+          const compatible = { ...event };
+          delete compatible.rejection_counts;
+          return compatible;
+        });
         const response = await fetcher(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ events: batch.map(r => r.event) }), signal: AbortSignal.timeout(8000), credentials: 'omit' });
+          body: JSON.stringify({ events }), signal: AbortSignal.timeout(8000), credentials: 'omit' });
         if (response.ok) {
           const body = await response.json();
           accepted = Array.isArray(body.accepted_ids) ? body.accepted_ids : [];

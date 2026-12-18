@@ -405,9 +405,10 @@ function formatPrice(p) {
 
 function generateCardHtml(item, isBase = false) {
   const plusPrice = isBase && item.source === 'digikala' ? item.plusPrice : null;
-  const displayedPrice = item.price || plusPrice;
+  const outOfStock = isBase && item.outOfStock === true;
+  const displayedPrice = outOfStock ? item.unavailablePrice : item.price || plusPrice;
   let discountHtml = "";
-  if (!isBase && !item.suppressSavings && currentProduct && currentProduct.price && item.price < currentProduct.price) {
+  if (!isBase && item.price > 0 && item.price < currentProduct?.price) {
     const diff = Math.round(((currentProduct.price - item.price) / currentProduct.price) * 100);
     if (diff > 0) {
       discountHtml = `<div class="card-discount">${diff.toLocaleString("fa-IR")}٪ ارزان تر</div>`;
@@ -431,9 +432,10 @@ function generateCardHtml(item, isBase = false) {
         <div class="card-store-row">
           <div class="card-store">${isBase ? item.store : storeText}</div>
         </div>
-        ${displayedPrice && displayedPrice > 0 ? `
+        ${displayedPrice > 0 || outOfStock ? `
         <div class="card-bottom">
-          <div class="card-price">${formatPrice(displayedPrice)}<span>تومان</span></div>
+          ${displayedPrice > 0 ? `<div class="card-price">${formatPrice(displayedPrice)}<span>تومان</span></div>` : ''}
+          ${outOfStock ? '<div class="card-store">ناموجود</div>' : ''}
           ${discountHtml ? discountHtml.replace('class="card-discount"', 'class="card-discount bottom-discount"') : ''}
         </div>
         ` : ''}

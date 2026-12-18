@@ -178,6 +178,7 @@
 
   function notifyPageChanged() {
     const url = removeTrackingFromUrl(new URL(location.href)).toString();
+    globalThis.piqoDevWidget?.navigate(url);
     chrome.runtime.sendMessage({ type: 'PAGE_CHANGED', url });
   }
 
@@ -285,7 +286,7 @@ if (product && product.name) {
       product.sourceUrl = getPrivacySafePageUrl();
       priceProbeProduct = product;
       clearInterval(detectionInterval);
-      const detectionKey = `${product.sourceUrl || location.href}|${product.name}|${product.price || ""}|${product.plusPrice || ""}|${product.variantId || ""}|${product.image || ""}`;
+      const detectionKey = `${product.sourceUrl || location.href}|${product.name}|${product.price || ""}|${product.plusPrice || ""}|${product.outOfStock || ""}|${product.unavailablePrice || ""}|${product.variantId || ""}|${product.image || ""}`;
       if (detectionKey !== lastDetectedKey) {
         console.log("[قیمت‌یاب] محصول:", product.name);
         lastDetectedKey = detectionKey;
@@ -721,6 +722,24 @@ if (product && product.name) {
     return prices.size === 1 ? prices.values().next().value : null;
   }
 
+  function extractSafirKalaUnavailableOffer() {
+    if (!/^(?:www\.)?safirkala\.com$/.test(location.hostname)) return null;
+    const id = location.pathname.match(/^\/product\/sfp-(\d+)(?:\/|$)/)?.[1];
+    if (!id) return null;
+    const form = document.querySelector(`form.variations_form[data-product_id="${id}"][data-product_variations]`);
+    if (!form) return null;
+    let variants;
+    try { variants = JSON.parse(form.getAttribute('data-product_variations')); }
+    catch { return null; }
+    if (!Array.isArray(variants) || !variants.length || !variants.every(variant => variant?.is_in_stock === false)) return null;
+    // SafirKala's variant display_price uses tomans. Only use a single price
+    // when it applies to every unavailable size.
+    const price = Number(variants[0].display_price);
+    const unavailablePrice = Number.isSafeInteger(price) && price > 0
+      && variants.every(variant => Number(variant.display_price) === price) ? price : null;
+    return { outOfStock: true, unavailablePrice };
+  }
+
   function extractGeneric() {
     let name = null;
     let price = null;
@@ -779,7 +798,9 @@ if (product && product.name) {
       || document.querySelector('[itemtype*="schema.org/Product"]');
     if (!isLikelyProduct) return null;
 
-    if (!price) price = extractVisiblePurchasePrice();
+    const unavailableOffer = extractSafirKalaUnavailableOffer();
+    if (unavailableOffer) price = null;
+    else if (!price) price = extractVisiblePurchasePrice();
 
     return { 
       name, 
@@ -787,7 +808,8 @@ if (product && product.name) {
       source: "generic", 
       store: window.location.hostname.replace("www.", ""), 
       sourceUrl: window.location.href, 
-      price: price 
+      price,
+      ...unavailableOffer
     };
   }
 
@@ -1028,6 +1050,7 @@ function togglePiqoPopup(isLeft) {
     
     // Hide Widget
     if (widget) {
+      widget.piqoStopMotion?.();
       widget.style.transition = 'opacity 0.2s ease';
       widget.style.opacity = '0';
       widget.style.pointerEvents = 'none';
@@ -1078,6 +1101,27 @@ function injectFloatingButton() {
   
   const manifestName = chrome.runtime.getManifest().name;
   const isDev = manifestName.includes("DEV");
+  function openWidget() {
+    wrapper.classList.remove('piqo-onboarding-nudge');
+    chrome.storage.local.get('piqoOnboardingState', (data) => {
+      const onboardingState = data.piqoOnboardingState;
+      if (!onboardingState || onboardingState.completed) return;
+      chrome.storage.local.set({
+        piqoOnboardingState: {
+          ...onboardingState,
+          completed: true,
+          completedAt: Date.now(),
+        },
+      });
+    });
+    togglePiqoPopup(wrapper.classList.contains('piqo-left'));
+  }
+
+  if (isDev && globalThis.piqoDevWidget) {
+    globalThis.piqoDevWidget.mount(wrapper, openWidget);
+    return;
+  }
+
   const bgColor = isDev ? "#808080" : "#22F498";
 
   wrapper.innerHTML = `
@@ -1331,19 +1375,7 @@ function injectFloatingButton() {
   // Open Sidebar Action
   mainBtn.addEventListener('click', (e) => {
     if (hasMoved) return; // Prevent opening if it was a drag
-    wrapper.classList.remove('piqo-onboarding-nudge');
-    chrome.storage.local.get('piqoOnboardingState', (data) => {
-      const onboardingState = data.piqoOnboardingState;
-      if (!onboardingState || onboardingState.completed) return;
-      chrome.storage.local.set({
-        piqoOnboardingState: {
-          ...onboardingState,
-          completed: true,
-          completedAt: Date.now(),
-        },
-      });
-    });
-    togglePiqoPopup(wrapper.classList.contains('piqo-left'));
+    openWidget();
   });
 }
 

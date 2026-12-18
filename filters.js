@@ -8,6 +8,7 @@ const BRAND_ALIASES = new Map([
   ["نوکیا", "nokia"], ["لنوو", "lenovo"], ["ایسوس", "asus"],
   ["ایسر", "acer"], ["مک بوک", "macbook"], ["مک‌بوک", "macbook"],
   ["ایکس ویژن", "xvision"], ["ایکس‌ویژن", "xvision"], ["x.vision", "xvision"], ["x-vision", "xvision"],
+  ["جی پلاس", "gplus"], ["جی‌پلاس", "gplus"], ["g plus", "gplus"], ["g-plus", "gplus"],
   ["سیلور کرست", "silvercrest"], ["سیلورکرست", "silvercrest"], ["silver crest", "silvercrest"],
 ]);
 
@@ -41,6 +42,23 @@ function toLatinDigits(value) {
   return String(value ?? "")
     .replace(/[۰-۹]/g, digit => PERSIAN_DIGITS.indexOf(digit))
     .replace(/[٠-٩]/g, digit => ARABIC_DIGITS.indexOf(digit));
+}
+
+function gplusTvModels(value, allowBareCode = false) {
+  const text = toLatinDigits(value);
+  return new Set([...text.matchAll(/\b(gtv[\s\u200c\u2010-\u2015-]*)?([0-9]{2}[a-z]{2,3}\d{3}[a-z0-9]*)\b/gi)]
+    .filter(match => match[1] || allowBareCode)
+    .map(match => `GTV-${match[2].toUpperCase()}`));
+}
+
+function isTvAccessory(text) {
+  return /^(?:(?:خرید|فروش|تعویض|replacement)\s+)*(?:ریموت|کنترل|برد|پنل|بک\s*لایت|پایه|remote|stand|backlight|board)(?=\s|$)/.test(text);
+}
+
+function getTvSearchModel(name, normalized) {
+  if (!/(?:^|\s)(?:تلویزیون|television|tv)(?=\s|$)/.test(normalized) || isTvAccessory(normalized)) return null;
+  const models = gplusTvModels(name);
+  return models.size === 1 ? models.values().next().value : null;
 }
 
 function replaceAliases(text, aliases) {
@@ -207,6 +225,16 @@ export function assessProductMatch(sourceName, targetName, isUsed = false) {
 
   if (source.normalized === target.normalized) return { accepted: true, score: 1, confidence: "high", reasons: [] };
 
+  const tvModel = getTvSearchModel(sourceName, source.normalized);
+  let exactTvMatch = false;
+  if (tvModel) {
+    const targetModels = gplusTvModels(targetName, true);
+    if (isTvAccessory(target.normalized)) reasons.push("accessory-instead-of-product");
+    if (!targetModels.size) reasons.push("missing-model");
+    else if (targetModels.size !== 1 || !targetModels.has(tvModel)) reasons.push("model-mismatch");
+    else exactTvMatch = true;
+  }
+
   const conceptMatch = assessConceptMatch(source, target);
   if (conceptMatch) reasons.push(...conceptMatch.reasons);
 
@@ -223,8 +251,8 @@ export function assessProductMatch(sourceName, targetName, isUsed = false) {
     || (laptopTitle(source.normalized) && mouseTitle(target.normalized))) reasons.push('product-type-mismatch');
 
   if (conflictingCapacities(source.capacities, target.capacities)) reasons.push("capacity-mismatch");
-  if (conflictingIdentifiers(source.identifiers, target.identifiers)) reasons.push("model-mismatch");
-  if (source.identifiers.size > 0 && target.identifiers.size === 0) reasons.push("missing-model");
+  if (!tvModel && conflictingIdentifiers(source.identifiers, target.identifiers)) reasons.push("model-mismatch");
+  if (!tvModel && source.identifiers.size > 0 && target.identifiers.size === 0) reasons.push("missing-model");
   if (conflictingExplicitSets(source.brands, target.brands)) reasons.push("brand-mismatch");
   // "محافظ غذایی" is food wrap, not a phone screen protector. A known
   // compound product type takes priority over single accessory words.
@@ -264,6 +292,7 @@ export function assessProductMatch(sourceName, targetName, isUsed = false) {
   }
 
   if (conceptMatch && !hardMismatch) score = Math.max(score, conceptMatch.score);
+  if (exactTvMatch && !hardMismatch) score = 1;
   score = Math.max(0, Math.min(1, score));
   const threshold = isUsed ? 0.38 : 0.52;
   const accepted = !hardMismatch && score >= threshold;
@@ -271,7 +300,10 @@ export function assessProductMatch(sourceName, targetName, isUsed = false) {
   return { accepted, score, confidence, reasons };
 }
 
-export function buildSearchQuery(productName) {
+export function buildSearchQuery(productName, { exactModel = false } = {}) {
+  const tvModel = getTvSearchModel(productName, normalizeProductText(productName));
+  if (exactModel) return tvModel;
+  if (tvModel) return `تلویزیون جی پلاس ${tvModel}`;
   const features = extractProductFeatures(productName);
   if (!features.identifiers.size && features.concept.types.length === 1) {
     const core = features.concept.types[0][1].split(' ');

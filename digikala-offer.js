@@ -24,16 +24,38 @@ export function getDigikalaProductId(offer) {
   return null;
 }
 
+const digikalaRequestLimit = 2;
+const fallbackRetryDelay = 5_000;
+let activeRequests = 0;
+let retryAt = 0;
+const waitingRequests = [];
+
+export async function fetchDigikalaRequest(fetchPage, url, options) {
+  if (Date.now() < retryAt) return null;
+  if (activeRequests >= digikalaRequestLimit) {
+    await new Promise(resolve => waitingRequests.push(resolve));
+  } else {
+    activeRequests++;
+  }
+  try {
+    if (Date.now() < retryAt) return null;
+    const response = await fetchPage(url, options);
+    if (response.status === 429) {
+      const header = response.headers?.get('Retry-After')?.trim();
+      const now = Date.now();
+      const deadline = /^\d+$/.test(header) ? now + Number(header) * 1000 : Date.parse(header);
+      retryAt = Math.max(retryAt, Number.isFinite(deadline) ? deadline : now + fallbackRetryDelay);
+    }
+    return response;
+  } finally {
+    const next = waitingRequests.shift();
+    if (next) next();
+    else activeRequests--;
+  }
+}
+
 export function createDigikalaOfferVerifier(fetchPage, { refresh = false } = {}) {
   const requests = new Map();
-  let active = 0;
-  const waiting = [];
-  const schedule = async task => {
-    if (active >= 4) await new Promise(resolve => waiting.push(resolve));
-    else active++;
-    try { return await task(); }
-    finally { const next = waiting.shift(); if (next) next(); else active--; }
-  };
   return async (offer, inputSource) => {
     const id = getDigikalaProductId(offer);
     if (!id) return offer;
@@ -41,17 +63,17 @@ export function createDigikalaOfferVerifier(fetchPage, { refresh = false } = {})
       if (!requests.has(id)) requests.set(id, Promise.resolve(offer));
       return offer;
     }
-    if (!requests.has(id)) requests.set(id, schedule(async () => {
+    if (!requests.has(id)) requests.set(id, (async () => {
       try {
         // DigiCDN requires its connection cookie to complete the redirect.
-        const response = await fetchPage(`https://api.digikala.com/product/v1/products/${id}/`, {
+        const response = await fetchDigikalaRequest(fetchPage, `https://api.digikala.com/product/v1/products/${id}/`, {
           timeout: 5000, logStore: 'دیجی‌کالا', logOperation: 'verify-offer', credentials: 'include',
           headers: { Accept: 'application/json' },
         });
-        if (!response.ok) return null;
+        if (!response?.ok) return null;
         return parseDigikalaVerifiedOffer(await response.json(), {}, id);
       } catch { return null; }
-    }));
+    })());
     const verified = await requests.get(id);
     // Preserve the pre-existing result on verification failure; no new deletion policy.
     if (!verified) return { ...offer, priceVerification: 'unavailable' };
@@ -60,7 +82,7 @@ export function createDigikalaOfferVerifier(fetchPage, { refresh = false } = {})
       originalPrice: verified.originalPrice, discount: verified.discount,
       variantId: verified.variantId, sellerName: verified.sellerName, offerColor: verified.offerColor,
       offerWarranty: verified.offerWarranty, priceSource: verified.priceSource,
-      priceVerified: true, priceCheckedAt: verified.priceCheckedAt, suppressSavings: true,
+      priceVerified: true, priceCheckedAt: verified.priceCheckedAt,
       priceInputSource: offer.priceInputSource || inputSource || offer.source || 'unknown',
       store: 'دیجی‌کالا', sourceUrl: `https://www.digikala.com/product/dkp-${id}/`,
       originalAffiliateUrl: offer.originalAffiliateUrl || (offer.source === 'affilio' && offer.isAffiliate && !offer.isMerged ? offer.url : undefined),
@@ -85,7 +107,5 @@ export function parseDigikalaVerifiedOffer(payload, candidate, productId) {
     sellerName: variant.seller?.title || null, offerColor: variant.color?.title || null,
     offerWarranty: variant.warranty?.title_fa || null,
     priceSource: 'digikala-product-api', priceVerified: true, priceCheckedAt: Date.now(),
-    // Product-page URLs do not guarantee selecting this seller in every session.
-    suppressSavings: true,
   };
 }

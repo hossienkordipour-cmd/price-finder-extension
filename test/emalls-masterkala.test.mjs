@@ -19,6 +19,18 @@ assert.equal(mouse.price, 750000);
 assert.equal(mouse.url, 'https://emalls.ir/مشخصات_m171~id~332759');
 ctx.fetchWithTimeout = async () => new Response('<span id="lblNoItem"></span>');
 assert.equal((await ctx.searchEmalls('unknown')).length, 0);
+const emallsTerms = [];
+ctx.fetchWithTimeout = async url => {
+  const term = decodeURIComponent(url.split('~skey~')[1]);
+  emallsTerms.push(term);
+  return new Response(term === 'A2658' ? `<div class="item product-block">
+    <img alt="شارژر انکر A2658"><a href="/مشخصات_a2658&#x200C;~id~28425655"></a>
+    <div class="prd-price"><span>4,800,000</span></div></div>` : '<span id="lblNoItem"></span>');
+};
+const [emallsCharger] = await ctx.searchEmalls('شارژر انکر A2658');
+assert.deepEqual(emallsTerms, ['شارژر انکر A2658', 'A2658']);
+assert.equal(emallsCharger.price, 4800000);
+assert.equal(emallsCharger.url, 'https://emalls.ir/مشخصات_a2658\u200c~id~28425655');
 ctx.fetchWithTimeout = async () => new Response('Unexpected markup');
 await assert.rejects(ctx.searchEmalls('M171'), /Unknown product layout/);
 const terms = [];

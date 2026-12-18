@@ -4,6 +4,7 @@ import {createPriceReporter,normalizeReportUrl} from './missing-price.js';
 import { createDiagnostics, createSearchTrace, uuid } from './diagnostics.js';
 import { createUsageTracker, classifyCategory } from './usage.js';
 import { diagnosticFetch } from './request-diagnostics.js';
+import { createTorobRequestGuard } from './torob-requests.js';
 import { createSurvey } from './survey.js';
 import {
   assessProductMatch,
@@ -12,7 +13,7 @@ import {
   normalizeProductText,
 } from './filters.js';
 import { parsePrice } from './price-utils.js';
-import { digikalaSearchProducts, parseDigikalaVerifiedOffer, createDigikalaOfferVerifier, getDigikalaProductId } from './digikala-offer.js';
+import { digikalaSearchProducts, fetchDigikalaRequest, createDigikalaOfferVerifier, getDigikalaProductId } from './digikala-offer.js';
 import { needsMerchantPriceCheck, verifyDigipayMerchantOffer } from './merchant-price.js';
 import { getTabStateKey, TabSearchRegistry, getPageKey } from './tab-state.js';
 import {
@@ -30,6 +31,7 @@ import { PIQO_API_BASE_URL, PIQO_MONITORING_BASE_URL, parsePiqoApiResponse, pars
 
 const diagnostics = typeof createDiagnostics === 'function' ? createDiagnostics({ storage: chrome.storage.local,
   buildChannel: chrome.runtime.getManifest().version_name?.endsWith('-dev') ? 'dev' : 'release',
+  includeRejectionCounts: PIQO_MONITORING_BASE_URL === 'http://127.0.0.1:3000',
   version: chrome.runtime.getManifest().version, endpoint: PIQO_MONITORING_BASE_URL + '/v1/diagnostics/events' }) : null;
 const productAnalytics = typeof createDiagnostics === 'function' ? createDiagnostics({ storage: chrome.storage.local,
   version: chrome.runtime.getManifest().version, storageKey: 'piqoProductAnalyticsV1',
@@ -787,16 +789,17 @@ async function searchDigipay(query, trace = null) {
 async function searchPricesFromStores(product, onProgress, trace = null) {
   console.log("[قیمت‌یاب] جستجوی اولیه:", product.name);
   const searchName = buildSearchQuery(product.name);
+  const modelQuery = buildSearchQuery(product.name, { exactModel: true });
+  const exactTvModel = modelQuery !== searchName ? modelQuery : null;
+  const fullName = exactTvModel ? searchName : product.name;
   console.log("[قیمت‌یاب] عبارت جستجو:", searchName);
 
-  const digikalaPromise = searchDigikala(searchName, trace);
+  const verifyDigikalaOffer = createDigikalaOfferVerifier(trace && typeof diagnosticFetch === 'function' ? diagnosticFetch(fetchWithTimeout, trace) : fetchWithTimeout);
+  const digikalaPromise = searchDigikala(searchName, trace, verifyDigikalaOffer);
   // Query Affilio with multiple variations to bypass its fragile search engine
-  const rawPrefix = product.name.split(' ').slice(0, 6).join(' '); // First 6 words (broad search)
-  const affilioPromise = Promise.allSettled([
-    searchPiqoApi(searchName, trace),
-    searchPiqoApi(product.name, trace),
-    searchPiqoApi(rawPrefix, trace)
-  ]).then(async results => {
+  const rawPrefix = fullName.split(' ').slice(0, 6).join(' '); // First 6 words (broad search)
+  const affiliateQueries = exactTvModel ? [searchName] : [searchName, fullName, rawPrefix];
+  const affilioPromise = Promise.allSettled(affiliateQueries.map(query => searchPiqoApi(query, trace))).then(async results => {
     const combined = [];
     results.forEach(res => {
       if (res.status === 'fulfilled' && res.value) {
@@ -805,6 +808,7 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
     });
     // Feed search can miss a long title even when its exact model is indexed.
     // Resolve missing same-product links independently of other merchants.
+    if (exactTvModel) return combined;
     const shortPrefix = product.name.replace(/["'«»“”]/g, '').trim().split(/\s+/).slice(0, 3).join(' ');
     const model = (product.name.match(/[A-Za-z0-9]+(?:[-_/][A-Za-z0-9]+)*/g) || [])
       .find(token => token.length >= 4 && /[A-Za-z]/.test(token) && /\d/.test(token));
@@ -839,7 +843,7 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
 
   const tlPromise = Promise.allSettled([
     searchTechnolife(searchName, trace),
-    searchTechnolife(product.name, trace)
+    ...(exactTvModel ? [] : [searchTechnolife(fullName, trace)])
   ]).then(results => {
     const combined = [];
     results.forEach(res => {
@@ -852,7 +856,7 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
 
   const khPromise = Promise.allSettled([
     searchKhanoumi(searchName, trace),
-    searchKhanoumi(product.name, trace)
+    ...(exactTvModel ? [] : [searchKhanoumi(fullName, trace)])
   ]).then(results => {
     const combined = [];
     results.forEach(res => {
@@ -865,7 +869,7 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
 
   const gsPromise = Promise.allSettled([
     searchGooshishop(searchName, trace),
-    searchGooshishop(product.name, trace)
+    ...(exactTvModel ? [] : [searchGooshishop(fullName, trace)])
   ]).then(results => {
     const combined = [];
     results.forEach(res => {
@@ -889,13 +893,12 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
     { name: "شیپور", source: 'sheypoor', p: searchSheypoor(searchName, trace) },
     { name: "مسترکالا", source: 'masterkala', p: searchMasterKala(searchName, trace) },
     { name: "دیجی‌پی", source: 'digipay', p: searchDigipay(searchName, trace) },
-    { name: "کالائوما", source: 'kalaoma', p: searchKalaoma(searchName, trace) },
+    { name: "کالائوما", source: 'kalaoma', p: searchKalaoma(fullName, trace) },
   ];
 
   const allValidResults = [];
   const affiliateByDkp = new Map();
   let affiliateLinksPending = true;
-  const verifyDigikalaOffer = createDigikalaOfferVerifier(trace && typeof diagnosticFetch === 'function' ? diagnosticFetch(fetchWithTimeout, trace) : fetchWithTimeout);
 
   const filterAndScore = (r, reject) => {
     if (r.availability === false) return reject('unavailable');
@@ -907,13 +910,17 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
     }
     if (!Number.isFinite(r.price) || r.price <= 0) return reject('invalid_price');
     const isUsed = r.condition === "used" || ["دیوار", "شیپور"].includes(r.store);
-    if (!isUsed && product.price && !isPriceValid(product.price, r.price)) return reject('uncertain');
+    if (!isUsed && product.price && !isPriceValid(product.price, r.price)) return reject('price-outlier', 'uncertain');
     const match = assessProductMatch(product.name, r.name, isUsed);
     if (!match.accepted) {
       const confirmed = ['model-mismatch', 'capacity-mismatch', 'brand-mismatch', 'product-type-mismatch',
         'accessory-instead-of-product', 'accessory-type-mismatch', 'replica-mismatch'];
       const reasons = match.reasons || [];
-      return reject(confirmed.find(reason => reasons.includes(reason)) || 'uncertain');
+      const mismatch = confirmed.find(reason => reasons.includes(reason));
+      if (mismatch) return reject(mismatch);
+      const detail = ['missing-model', 'missing-name', 'number-mismatch', 'variant-mismatch',
+        'quantity-mismatch', 'pack-count-mismatch'].find(reason => reasons.includes(reason));
+      return reject(detail || 'uncertain', 'uncertain');
     }
     return { ...r, matchScore: match.score, matchConfidence: match.confidence, condition: isUsed ? "used" : "new" };
   };
@@ -966,7 +973,35 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
       if (id && (!listedId || listedId === id)) affiliateByDkp.set(id, offer.url);
     } catch { /* An invalid tracking link cannot be attached. */ }
   };
-  const wrappedPromises = promises.map(req =>
+  const tvRetries = exactTvModel ? new Map([
+    ['affilio', () => searchPiqoApi(exactTvModel, trace)],
+    ['digikala', () => searchDigikala(exactTvModel, trace, verifyDigikalaOffer)],
+    ['torob', () => searchTorob(exactTvModel, trace)],
+    ['emalls', () => searchEmalls(exactTvModel, trace)],
+  ]) : new Map();
+  const tvSources = new Map();
+  const recordSource = event => {
+    if (!tvRetries.has(event.source)) return trace?.source(event);
+    const first = tvSources.get(event.source);
+    if (!first) {
+      tvSources.set(event.source, event);
+      return;
+    }
+    const mergeCounts = (a = {}, b = {}) => {
+      const merged = { ...a };
+      for (const [reason, count] of Object.entries(b)) merged[reason] = (merged[reason] || 0) + count;
+      return merged;
+    };
+    tvSources.set(event.source, {
+      ...event,
+      status: first.status === 'success' ? 'success' : event.status,
+      result_count: (first.result_count ?? 0) + (event.result_count ?? 0),
+      accepted_count: (first.accepted_count ?? 0) + (event.accepted_count ?? 0),
+      result_rejections: mergeCounts(first.result_rejections, event.result_rejections),
+      rejection_counts: mergeCounts(first.rejection_counts, event.rejection_counts),
+    });
+  };
+  const processSource = req =>
     req.p.then(async res => {
       logApiResults(req.name, res.length);
       if (req.source === 'affilio') {
@@ -974,12 +1009,14 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
       }
       const checked = await Promise.all(res.map(offer => verifyDigikalaOffer(offer, req.name)));
       const rejected = {};
-      const reject = reason => {
-        rejected[reason] = (rejected[reason] || 0) + 1;
+      const rejectionCounts = {};
+      const reject = (reason, reportReason = reason) => {
+        rejected[reportReason] = (rejected[reportReason] || 0) + 1;
+        rejectionCounts[reason] = (rejectionCounts[reason] || 0) + 1;
         return null;
       };
       const valid = checked.map(offer => filterAndScore({ ...offer, retrievalSource: req.source }, reject)).filter(Boolean);
-      trace?.source({ source: req.source, status: res.length ? 'success' : (trace.requests.some(r => r.source === req.source && !['success','empty'].includes(r.status)) ? 'failed' : req.source === 'digipay' ? 'parse_error' : 'empty'), result_count: res.length, accepted_count: valid.length, result_rejections: rejected, cache: 'network' });
+      recordSource({ source: req.source, status: res.length ? 'success' : (trace?.requests.some(r => r.source === req.source && !['success','empty'].includes(r.status)) ? 'failed' : req.source === 'digipay' ? 'parse_error' : 'empty'), result_count: res.length, accepted_count: valid.length, result_rejections: rejected, rejection_counts: rejectionCounts, cache: 'network' });
       allValidResults.push(...valid);
       if (onProgress) onProgress(sortAndDedupe(allValidResults));
       return valid;
@@ -988,15 +1025,22 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
         affiliateLinksPending = false;
         if (onProgress) onProgress(sortAndDedupe(allValidResults));
       }
-      trace?.source({ source: req.source, status: 'failed', result_count: null, accepted_count: null, cache: 'network' });
+      const torobPaused = req.source === 'torob' && err.code === 'UPSTREAM_RATE_LIMITED';
+      recordSource({ source: req.source, status: 'failed', result_count: null, accepted_count: null, cache: 'network',
+        ...(torobPaused ? { error_code: err.code, target_environment: 'external', operation: 'store_search' } : {}) });
       logApiResults(req.name, 0, { error: err.message });
       return [];
-    })
-  );
+    });
 
-  await Promise.allSettled(wrappedPromises);
+  await Promise.allSettled(promises.map(processSource));
+  if (!allValidResults.length && tvRetries.size) {
+    await Promise.allSettled(promises.filter(req => tvRetries.has(req.source)
+      && tvSources.get(req.source)?.status !== 'failed')
+      .map(req => processSource({ ...req, p: tvRetries.get(req.source)() })));
+  }
+  for (const event of tvSources.values()) trace?.source(event);
   // Resolve missing links across all sources without importing unrelated listings.
-  const tried = new Set([searchName, product.name, rawPrefix]);
+  const tried = new Set([searchName, fullName, rawPrefix, exactTvModel]);
   const titles = allValidResults.filter(item => {
     const id = getDigikalaProductId(item);
     return id && !affiliateByDkp.has(id) && item.name && !tried.has(item.name);
@@ -1242,14 +1286,16 @@ async function searchGooshishop(productName, trace = null) {
 // ==============================
 // دیجی‌کالا — API رسمی (قیمت ریال)
 // ==============================
-async function searchDigikala(productName, trace = null) {
+async function searchDigikala(productName, trace = null, verifyOffer = null) {
   const monitoredFetch = trace && typeof diagnosticFetch === 'function' ? diagnosticFetch(fetchWithTimeout, trace) : fetchWithTimeout;
+  const verify = verifyOffer || createDigikalaOfferVerifier(monitoredFetch);
   const query = encodeURIComponent(productName);
-  const response = await monitoredFetch(`https://api.digikala.com/discovery/api/v2/search?columns_per_page=2&page=1&q=${query}`, {
+  const response = await fetchDigikalaRequest(monitoredFetch, `https://api.digikala.com/discovery/api/v2/search?columns_per_page=2&page=1&q=${query}`, {
     logStore: "دیجی‌کالا",
     credentials: "include",
     headers: { "Accept": "application/json" }
   });
+  if (!response) throw new Error('Digikala rate limit cooldown');
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
   const data = await response.json();
@@ -1275,14 +1321,8 @@ async function searchDigikala(productName, trace = null) {
       reviewCount: item.rating?.count || 0,
       availability: v?.status === "marketable",
     };
-    try {
-      const detail = await monitoredFetch(`https://api.digikala.com/product/v1/products/${item.id}/`, {
-        timeout: 5000, logStore: 'دیجی‌کالا', logOperation: 'verify-offer',
-        credentials: 'include', headers: { Accept: 'application/json' },
-      });
-      if (!detail.ok) return null;
-      return parseDigikalaVerifiedOffer(await detail.json(), candidate, item.id);
-    } catch { return null; }
+    const offer = await verify(candidate);
+    return offer.priceVerified ? { ...offer, availability: true } : null;
   }));
   return verified.filter(Boolean);
 }
@@ -1290,13 +1330,16 @@ async function searchDigikala(productName, trace = null) {
 // ==============================
 // ترب — api.torob.com (endpoint واقعی)
 // ==============================
+let fetchTorob;
+
 async function searchTorob(productName, trace = null) {
+  fetchTorob ??= createTorobRequestGuard(chrome.storage.session);
   const monitoredFetch = trace && typeof diagnosticFetch === 'function' ? diagnosticFetch(fetchWithTimeout, trace) : fetchWithTimeout;
   const query = encodeURIComponent(productName);
   // endpoint واقعی که از HTML سایت پیدا کردیم
   const url = `https://api.torob.com/v4/base-product/search/?q=${query}&source=next_desktop`;
 
-  const response = await monitoredFetch(url, {
+  const response = await fetchTorob(monitoredFetch, url, {
     logStore: "ترب",
     headers: {
       "Accept": "application/json",
@@ -1305,6 +1348,11 @@ async function searchTorob(productName, trace = null) {
     }
   });
 
+  if (!response) {
+    const error = new Error('Torob search paused after HTTP 490');
+    error.code = 'UPSTREAM_RATE_LIMITED';
+    throw error;
+  }
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
   const data = await response.json();
@@ -1337,55 +1385,65 @@ async function searchTorob(productName, trace = null) {
 // ==============================
 async function searchEmalls(productName, trace = null) {
   const monitoredFetch = trace && typeof diagnosticFetch === 'function' ? diagnosticFetch(fetchWithTimeout, trace) : fetchWithTimeout;
-  const query = encodeURIComponent(productName);
   try {
-    const url = `https://emalls.ir/لیست-قیمت~skey~${query}`;
-    const response = await monitoredFetch(url, {
-      logStore: "ایمالز",
-      headers: { "Accept": "text/html" }
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const lookup = async term => {
+      const url = `https://emalls.ir/لیست-قیمت~skey~${encodeURIComponent(term)}`;
+      const response = await monitoredFetch(url, {
+        logStore: "ایمالز",
+        headers: { "Accept": "text/html" }
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.text();
+    };
+    const parsePage = page => {
+      const html = page.replace(/&#(x[\da-f]+|\d+);/gi, (entity, value) => {
+        const code = /^x/i.test(value) ? parseInt(value.slice(1), 16) : Number(value);
+        return (code >= 0x600 && code <= 0x6ff) || code === 0x200c ? String.fromCodePoint(code) : entity;
+      });
+      const results = [];
 
-    const html = (await response.text()).replace(/&#(x[\da-f]+|\d+);/gi, (entity, value) => {
-      const code = /^x/i.test(value) ? parseInt(value.slice(1), 16) : Number(value);
-      return code >= 0x600 && code <= 0x6ff ? String.fromCodePoint(code) : entity;
-    });
-    const results = [];
-
-    // Split HTML into product blocks
-    const blocks = html.split(/class="item product-block"/i);
-    if (blocks.length === 1 && !html.includes('id="lblNoItem"')) throw new Error('Unknown product layout');
+      // Split HTML into product blocks
+      const blocks = html.split(/class="item product-block"/i);
+      if (blocks.length === 1 && !html.includes('id="lblNoItem"')) throw new Error('Unknown product layout');
     
-    // Skip the first chunk (header)
-    for (let i = 1; i < blocks.length; i++) {
-      const block = blocks[i];
+      // Skip the first chunk (header)
+      for (let i = 1; i < blocks.length; i++) {
+        const block = blocks[i];
       
-      // Extract name from alt or title attributes within the block
-      const nameMatch = block.match(/(?:alt|title)="([^"]{5,150})"/i);
-      const name = nameMatch ? nameMatch[1].replace(/قیمت\s*/g, '').trim() : null;
+        // Extract name from alt or title attributes within the block
+        const nameMatch = block.match(/(?:alt|title)="([^"]{5,150})"/i);
+        const name = nameMatch ? nameMatch[1].replace(/قیمت\s*/g, '').trim() : null;
       
-      const priceText = block.match(/class="prd-price"[^>]*>\s*<span[^>]*>\s*([\d,۰-۹٬٠-٩]+)\s*<\/span>/i)?.[1];
+        const priceText = block.match(/class="prd-price"[^>]*>\s*<span[^>]*>\s*([\d,۰-۹٬٠-٩]+)\s*<\/span>/i)?.[1];
       
-      // Extract URL (href starting with /)
-      const urlMatch = block.match(/href="(\/(?!\/)[^"]+~id~\d+)"/i);
-      const urlPath = urlMatch ? urlMatch[1] : null;
+        // Extract URL (href starting with /)
+        const urlMatch = block.match(/href="(\/(?!\/)[^"]+~id~\d+)"/i);
+        const urlPath = urlMatch ? urlMatch[1] : null;
       
-      // Extract image (src containing emalls.ir/files or similar)
-      const imgMatch = block.match(/src=["'](https?:\/\/[^"']+\.(?:jpg|png|webp|jpeg)[^"']*)["']/i);
-      const img = imgMatch ? imgMatch[1] : "";
+        // Extract image (src containing emalls.ir/files or similar)
+        const imgMatch = block.match(/src=["'](https?:\/\/[^"']+\.(?:jpg|png|webp|jpeg)[^"']*)["']/i);
+        const img = imgMatch ? imgMatch[1] : "";
 
-      if (name && priceText && urlPath) {
-        const price = parsePrice(priceText, "TOMAN");
-        if (price > 0) {
-          results.push({
-            store: "ایمالز", storeColor: "#F5A623",
-            name, price, originalPrice: price, discount: 0,
-            url: `https://emalls.ir${urlPath}`,
-            image: img, rating: 0, reviewCount: 0, availability: true, condition: "new"
-          });
+        if (name && priceText && urlPath) {
+          const price = parsePrice(priceText, "TOMAN");
+          if (price > 0) {
+            results.push({
+              store: "ایمالز", storeColor: "#F5A623",
+              name, price, originalPrice: price, discount: 0,
+              url: `https://emalls.ir${urlPath}`,
+              image: img, rating: 0, reviewCount: 0, availability: true, condition: "new"
+            });
+          }
         }
+        if (results.length >= 5) break;
       }
-      if (results.length >= 5) break;
+      return results;
+    };
+    const results = parsePage(await lookup(productName));
+    const model = productName.match(/[a-z0-9]+(?:-[a-z0-9]+)*/gi)?.find(token =>
+      token.length >= 4 && /[a-z]/i.test(token) && /\d/.test(token) && !/^\d+(gb|tb|mah|hz|mm)$/i.test(token));
+    if (!results.length && model && model !== productName.trim()) {
+      return parsePage(await lookup(model));
     }
     return results;
   } catch (e) {
@@ -1670,9 +1728,14 @@ function parseSnappShopItems(items, productName) {
 async function searchKalaoma(productName, trace = null) {
   const monitoredFetch = trace && typeof diagnosticFetch === 'function' ? diagnosticFetch(fetchWithTimeout, trace) : fetchWithTimeout;
   try {
-    const query = encodeURIComponent(productName);
-    const url = `https://kalaoma.com/wp-json/wc/store/products?search=${query}`;
-    const response = await monitoredFetch(url, {
+    const url = new URL('https://kalaoma.com/wp-json/wc/store/products');
+    url.search = new URLSearchParams({
+      search: productName.trim(),
+      per_page: '10',
+      _fields: 'name,prices,permalink,images,is_in_stock',
+    });
+    const response = await monitoredFetch(url.href, {
+      timeout: 9000,
       logStore: "کالائوما",
       headers: { "Accept": "application/json" }
     });
@@ -1691,7 +1754,7 @@ async function searchKalaoma(productName, trace = null) {
         store: "کالائوما", storeColor: "#FBEE01",
         name: item.name,
         price, originalPrice: price, discount: 0,
-        url: item.permalink || `https://kalaoma.com/?s=${query}&post_type=product`,
+        url: item.permalink || `https://kalaoma.com/?s=${encodeURIComponent(productName)}&post_type=product`,
         image: imgUrl,
         rating: 0, reviewCount: 0, availability: item.is_in_stock
       };

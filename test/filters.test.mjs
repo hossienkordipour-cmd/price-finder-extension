@@ -61,4 +61,21 @@ assert.match(query, /s24/);
 assert.match(query, /256gb/);
 assert.match(query, /ultra/);
 
+const radekTv = "تلویزیون هوشمند 50 اینچ جی پلاس مدل GTV-50PU748S + تخفیف شگفت‌انگیز بلک فرایدی";
+assert.equal(buildSearchQuery(radekTv), "تلویزیون جی پلاس GTV-50PU748S");
+assert.equal(buildSearchQuery(radekTv, { exactModel: true }), "GTV-50PU748S");
+assert.equal(assessProductMatch(radekTv, "GTV 50PU748S").accepted, true);
+assert.equal(assessProductMatch(radekTv, "تلویزیون جی پلاس مدل 50PU748S").accepted, true);
+assert.equal(assessProductMatch(radekTv, "تلویزیون جی پلاس مدل 65PU748S").accepted, false);
+assert.equal(assessProductMatch(radekTv, "تلویزیون هوشمند ۵۰ اینچ جی‌پلاس GTV-50PU748S").accepted, true);
+assert.deepEqual(assessProductMatch(radekTv, "تلویزیون جی پلاس GTV-65PU748S").reasons, ["model-mismatch"]);
+assert.equal(assessProductMatch(radekTv, "ریموت کنترل تلویزیون GTV-50PU748S").accepted, false);
+assert.equal(assessProductMatch(radekTv, "تلویزیون هوشمند جی پلاس 50 اینچ").accepted, false);
+
+const shimaShoes = "کفش راحتی زنانه شیما مدل ریلکس کد M915";
+assert.equal(buildSearchQuery(shimaShoes, { exactModel: true }), null);
+assert.equal(assessProductMatch(shimaShoes, "کفش شیما ریلکس کد M915").accepted, true);
+assert.equal(assessProductMatch(shimaShoes, "کفش شیما ریلکس کد R915").accepted, false);
+assert.equal(assessProductMatch(shimaShoes, "کفش راحتی زنانه شیما مدل ریلکس").accepted, false);
+
 console.log("product matching tests passed");

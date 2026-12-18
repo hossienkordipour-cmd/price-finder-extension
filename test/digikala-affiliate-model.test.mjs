@@ -28,3 +28,30 @@ ctx.globalAffilioPrefix='https://publisher.affilio.ir/click?utm_signature=anothe
 const direct=await ctx.searchPricesFromStores({name,price:4499000,sourceUrl:url});
 assert.equal(direct.find(x=>getDigikalaProductId(x)==='22109767').url,url);
 console.log('Affiliate model lookup: exact DKP, model query, other-merchant results, verified price and no reused signatures passed');
+
+const tvTitle = 'تلویزیون هوشمند 50 اینچ جی پلاس مدل GTV-50PU748S + تخفیف شگفت‌انگیز بلک فرایدی';
+const tvOffer = { store: 'ترب', price: 35000000, availability: true };
+const normalQuery = 'تلویزیون جی پلاس GTV-50PU748S';
+const exactQuery = 'GTV-50PU748S';
+ctx.searchPiqoApi = ctx.searchDigikala = async () => [];
+for (const primaryMatches of [false, true]) {
+  const queries = [], sources = [];
+  ctx.searchTorob = async q => {
+    queries.push(q);
+    return q === exactQuery || primaryMatches
+      ? [{ ...tvOffer, name: exactQuery, url: 'https://torob.com/p/exact-tv/' }]
+      : [{ ...tvOffer, name: 'تلویزیون جی پلاس GTV-65PU748S', url: 'https://torob.com/p/other-tv/' }];
+  };
+  const result = await ctx.searchPricesFromStores({name: tvTitle}, undefined, {
+    requests: [],
+    source: event => sources.push(event),
+  });
+  assert.deepEqual(queries, primaryMatches ? [normalQuery] : [normalQuery, exactQuery]);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].name, exactQuery);
+  const torob = sources.filter(event => event.source === 'torob');
+  assert.equal(torob.length, 1);
+  assert.equal(torob[0].accepted_count, 1);
+  assert.equal(torob[0].result_count, primaryMatches ? 1 : 2);
+  assert.equal(torob[0].rejection_counts['model-mismatch'], primaryMatches ? undefined : 1);
+}

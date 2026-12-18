@@ -28,6 +28,7 @@ const runtimePaths = [
   "filters.js",
   "price-utils.js",
   "digikala-offer.js",
+  "torob-requests.js",
   "merchant-price.js",
   "tab-state.js",
   "api-logger.js",
@@ -58,6 +59,8 @@ const outputManifestPath = path.join(outputDirectory, "manifest.json");
 const manifest = JSON.parse(await readFile(outputManifestPath, "utf8"));
 
 if (buildMode === "dev") {
+  await cp(path.join(projectRoot, "dev/widget.js"), path.join(outputDirectory, "content/widget.js"));
+  manifest.content_scripts[0].js.unshift("content/widget.js");
   if (!onlineMonitoring) {
   // Only diagnostics/surveys are local. Search requires the configured PIQO API.
   const clientPath = path.join(outputDirectory, 'piqo-api-client.js');

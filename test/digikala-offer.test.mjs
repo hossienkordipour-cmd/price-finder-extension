@@ -27,7 +27,12 @@ vm.createContext(context); vm.runInContext(source.slice(start, end), context);
 const html = context.generateCardHtml(offer);
 assert.ok(!html.includes('پارس رایانه نو') && !html.includes('گارانتی 18 ماهه'), 'Seller details stay internal, not card descriptions');
 assert.ok(html.includes('دیجی‌کالا') && html.includes('هواپز فیلیپس NA230'));
-assert.ok(!html.includes('ارزان تر'), 'No certain savings claim for product URL without bound seller');
+assert.match(html, /۱۸٪ ارزان تر/);
+assert.match(context.generateCardHtml({ ...offer, suppressSavings: true }), /۱۸٪ ارزان تر/, 'Cached offers still show savings');
+for (const price of [null, 0, 30_000_000, 31_000_000]) {
+  assert.doesNotMatch(context.generateCardHtml({ ...offer, price }), /ارزان تر/);
+}
+assert.doesNotMatch(context.generateCardHtml(offer, true), /ارزان تر/);
 assert.ok(!html.includes('در مقصد بررسی کن') && !html.includes('card-offer-details'));
 assert.ok(!context.generateCardHtml({ ...offer, sellerName: '<script>test</script>' }).includes('<script>test</script>'));
 console.log('Digikala offer availability, identity and compact card tests passed');

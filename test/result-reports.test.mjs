@@ -31,6 +31,7 @@ test('actual aggregation preserves rejected counts and the report classifies the
     {...base, name: base.name.replace('128', '256')},
     {...base, url: ''},
     {...base, name: 'گوشی موبایل'},
+    {...base, price: 1},
     {...base, availability: false},
   ];
   vm.createContext(calls);
@@ -44,7 +45,9 @@ test('actual aggregation preserves rejected counts and the report classifies the
   assert.equal(report.type, 'invalid_results');
   assert.equal(report.product_url, 'https://digikala.com/product/dkp-123/');
   assert.deepEqual({...report.sources.find(row => row.source === 'torob').rejected},
-    {'capacity-mismatch': 1, invalid_link: 1, uncertain: 1, unavailable: 1});
+    {'capacity-mismatch': 1, invalid_link: 1, uncertain: 2, unavailable: 1});
+  assert.deepEqual({...trace.sources.find(row => row.source === 'torob').rejection_counts},
+    {'capacity-mismatch': 1, invalid_link: 1, uncertain: 1, 'price-outlier': 1, unavailable: 1});
   assert.equal(report.sources.find(row => row.source === 'torob').accepted, 1);
   assert.equal(JSON.stringify(report).includes(product.name), false);
   assert.equal(JSON.stringify(report).includes(base.url), false);
