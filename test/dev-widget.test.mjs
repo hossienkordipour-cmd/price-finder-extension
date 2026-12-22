@@ -43,11 +43,26 @@ try {
   });
   await page.waitForFunction(() => {
     const root = document.querySelector('#piqo-main-btn > span').shadowRoot;
-    return root.querySelector('.character').naturalWidth && getComputedStyle(root.querySelector('.hint')).opacity > .9;
+    const hint = root.querySelector('.hint');
+    const box = hint.getBoundingClientRect(), button = root.host.getBoundingClientRect();
+    return !root.querySelector('.character') && hint.textContent === 'قیمتشو مقایسه کن' &&
+      getComputedStyle(hint).opacity > .9 && box.right < button.left &&
+      Math.abs(box.top + box.height / 2 - button.top - button.height / 2) < 1;
   });
   assert.equal((await box(main)).right,1000);
   assert.equal(await visible('#piqo-close'),false);
   await page.hover(main);
+  await page.$eval(art, el => {
+    const face = el.shadowRoot.querySelector('.coin svg');
+    const motion = face.lastElementChild.getAnimations()[0];
+    const tilt = face.getAnimations()[0]?.effect.getKeyframes().map(f => f.transform);
+    if (!motion || tilt?.join(',') !== 'none,rotate(-11deg),rotate(-11deg),rotate(9deg),rotate(9deg),none')
+      throw new Error('Expected side-to-side tilt without a nod');
+    const frames = motion.effect.getKeyframes();
+    if (frames.at(-1).transform !== 'none' || frames.some(f => !/^(none|translateX\(-?\d+px\))$/.test(f.transform))) throw new Error('Expected horizontal gaze returning to center');
+    if (!frames.some(f => f.transform === 'translateX(-13px)') ||
+        !frames.some(f => f.transform === 'translateX(10px)')) throw new Error('Expected both gaze directions');
+  });
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.piqo-tools')).opacity === '1');
   assert.ok(await visible('#piqo-grab'));
   assert.ok(await visible('#piqo-close'));

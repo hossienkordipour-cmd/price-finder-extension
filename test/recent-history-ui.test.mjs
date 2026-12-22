@@ -12,8 +12,8 @@ for (const font of ['Regular', 'SemiBold', 'Bold', 'ExtraBold']) {
   const file = `YekanBakhFaNum-${font}.woff2`;
   css = css.replace(`url('${file}')`, `url('data:font/woff2;base64,${(await readFile(new URL('../sidebar/' + file, import.meta.url))).toString('base64')}')`);
 }
-for (const asset of ['primary-logo.png', 'assets/logo-character.png']) {
-  html = html.replace(`src="${asset}"`, `src="data:image/png;base64,${(await readFile(new URL('../sidebar/' + asset, import.meta.url))).toString('base64')}"`);
+for (const asset of ['assets/PIQO-Symbol-Black.svg', 'assets/logo-character.png']) {
+  html = html.replace(`src="${asset}"`, `src="data:image/${asset.endsWith('.svg')?'svg+xml':'png'};base64,${(await readFile(new URL('../sidebar/' + asset, import.meta.url))).toString('base64')}"`);
 }
 html = html.replace('<link rel="stylesheet" href="sidebar.css" />', `<style>${css}</style>`).replace('<script src="sidebar.js"></script>', '');
 const browser = await puppeteer.launch({executablePath: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', headless: true});

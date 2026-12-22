@@ -4,8 +4,8 @@ import puppeteer from 'puppeteer-core';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 let html = await readFile(new URL('../sidebar/sidebar.html', import.meta.url), 'utf8');
-for (const asset of ['primary-logo.png','assets/logo-character.png']) {
-  html=html.replace(`src="${asset}"`,`src="data:image/png;base64,${(await readFile(new URL('../sidebar/'+asset,import.meta.url))).toString('base64')}"`);
+for (const asset of ['assets/PIQO-Symbol-Black.svg','assets/logo-character.png']) {
+  html=html.replace(`src="${asset}"`,`src="data:image/${asset.endsWith('.svg')?'svg+xml':'png'};base64,${(await readFile(new URL('../sidebar/'+asset,import.meta.url))).toString('base64')}"`);
 }
 let css = await readFile(new URL('../sidebar/sidebar.css', import.meta.url), 'utf8');
 for (const font of ['Regular','SemiBold','Bold','ExtraBold']) {
@@ -17,6 +17,18 @@ const script = await readFile(new URL('../sidebar/sidebar.js', import.meta.url),
 const closeHandler = script.slice(script.indexOf('document.getElementById("popup-close-btn").addEventListener'),script.indexOf('\ndocument.getElementById("manual-search-form")'));
 const browser = await puppeteer.launch({ executablePath: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', headless: true });
 try {
+  const opener = await browser.newPage();
+  const opened = new Promise(resolve => opener.once('popup', resolve));
+  await opener.evaluate(() => { window.open('about:blank', '_blank', 'popup,width=380,height=600'); });
+  const popup = await opened;
+  await popup.setContent(html.replace('<link rel="stylesheet" href="sidebar.css" />', `<style>${css}</style>`).replace('<script src="sidebar.js"></script>', ''));
+  await popup.evaluate(() => document.body.classList.add('guide-page'));
+  await popup.addScriptTag({content:closeHandler.split('guideNavBtn?.')[0]});
+  const closed = new Promise(resolve => popup.once('close', resolve));
+  await popup.click('#popup-close-btn');
+  await Promise.race([closed, new Promise((_,reject) => setTimeout(() => reject(new Error('Guide popup still open')),2000))]);
+  await opener.close();
+  console.log('Standalone guide popup closes on click');
   for (const height of [800,400]) for (const grid of [false,true]) {
     const page = await browser.newPage();
     await page.setViewport({width:420,height});

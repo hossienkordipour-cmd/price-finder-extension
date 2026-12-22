@@ -1,6 +1,26 @@
 
 // The host viewport, not this 380px iframe's width, decides sheet presentation.
 const sheetHandle = document.getElementById('sheet-handle');
+const headerSymbol = document.querySelector('.primary-logo');
+let lastWinkOpening;
+function winkHeader(delay = 0) {
+  if (!headerSymbol || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  headerSymbol.getAnimations({subtree:true}).forEach(animation => animation.cancel());
+  headerSymbol.animate([
+    {transform:'none'}, {transform:'translateY(1px) scale(1.03,.94)',offset:.1},
+    {transform:'translate(-1px,-2px) rotate(-13deg) scale(1.12)',offset:.32},
+    {transform:'translate(-1px,-1px) rotate(-9deg) scale(1.09)',offset:.62},
+    {transform:'rotate(2deg) scale(.98)',offset:.86}, {transform:'none'}
+  ].map(frame => ({...frame,easing:'cubic-bezier(.33,0,.25,1)'})), {duration:780,delay});
+  headerSymbol.querySelector('.wink-eye').animate([
+    {transform:'none'}, {transform:'scale(1.12,.15)',offset:.38},
+    {transform:'scale(1.12,.15)',offset:.58}, {transform:'none'}
+  ], {duration:195,delay:delay+265,easing:'ease-in-out'});
+}
+headerSymbol?.addEventListener('pointerenter', event => {
+  if (event.pointerType === 'mouse') winkHeader();
+});
+if (window.parent === window) winkHeader(250);
 function applyPiqoPanelLayout(mobile, expanded = false) {
   document.body.classList.toggle('mobile-sheet',mobile);
   document.documentElement.classList.toggle('mobile-sheet-root',mobile);
@@ -11,6 +31,10 @@ applyPiqoPanelLayout(window.parent !== window && new URLSearchParams(location.se
 window.addEventListener('message',event=>{
   if (event.source !== window.parent || event.data?.type !== 'PIQO_PANEL_LAYOUT' || typeof event.data.mobile !== 'boolean') return;
   applyPiqoPanelLayout(event.data.mobile,Boolean(event.data.expanded));
+  if (event.data.open && event.data.opening && event.data.opening !== lastWinkOpening) {
+    lastWinkOpening = event.data.opening;
+    winkHeader(250);
+  }
 });
 sheetHandle?.addEventListener('click',()=>window.parent.postMessage('TOGGLE_PIQO_SHEET','*'));
 let sheetDrag = null;
@@ -225,6 +249,10 @@ function getAffiliateUrl(store, originalUrl) {
 }
 
 document.getElementById("popup-close-btn").addEventListener("click", () => {
+  if (window.parent === window) {
+    window.close();
+    return;
+  }
   window.parent.postMessage("CLOSE_PIQO_POPUP", "*");
 });
 guideNavBtn?.addEventListener('click', () => {

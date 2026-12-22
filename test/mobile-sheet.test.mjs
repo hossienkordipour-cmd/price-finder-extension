@@ -7,14 +7,14 @@ import puppeteer from 'puppeteer-core';
 const content=await readFile(new URL('../content/content.js',import.meta.url),'utf8');
 const start=content.indexOf('function togglePiqoPopup(');
 const popupCode=content.slice(start,content.indexOf('\nfunction injectFloatingButton()',start));
-const allowed=['sidebar.html','sidebar.css','sidebar.js','primary-logo.png','assets/logo-character.png',...['Regular','SemiBold','Bold','ExtraBold'].map(w=>`YekanBakhFaNum-${w}.woff2`)];
+const allowed=['sidebar.html','sidebar.css','sidebar.js','assets/PIQO-Symbol-Black.svg','assets/logo-character.png',...['Regular','SemiBold','Bold','ExtraBold'].map(w=>`YekanBakhFaNum-${w}.woff2`)];
 const files=new Map(await Promise.all(allowed.map(async name=>['/sidebar/'+name,await readFile(new URL('../sidebar/'+name,import.meta.url))])));
 files.set('/fixture.jpg',await readFile(new URL('../tutorial/assets/airpods-pro.jpg',import.meta.url)));
 const server=http.createServer((req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname;
   if(path==='/product') {res.setHeader('Content-Type','text/html; charset=utf-8');res.end('<html lang="fa" dir="rtl"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#fafafa;font-family:Arial}header{background:white;padding:24px;font-size:24px}main{padding:24px}img{width:100%;max-width:480px}#piqo-widget-container{position:fixed;right:0;top:40%;z-index:2147483647}button{padding:12px}</style><header>فروشگاه نمونه</header><main><h1>هدفون بی‌سیم اپل AirPods Pro</h1><p>۱۲٬۴۹۰٬۰۰۰ تومان</p><img src="/fixture.jpg" alt=""><div style="height:1400px"></div></main><div id="piqo-widget-container"><button id="piqo-main-btn" aria-expanded="false">پیکو</button></div></html>');return;}
   if(!files.has(path)){res.writeHead(404);res.end();return;}
-  res.setHeader('Content-Type',({'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.woff2':'font/woff2','.png':'image/png','.jpg':'image/jpeg'})[extname(path)]);
+  res.setHeader('Content-Type',({'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg'})[extname(path)]);
   res.end(files.get(path));
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

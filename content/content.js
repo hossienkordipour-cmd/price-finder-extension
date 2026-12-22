@@ -1164,8 +1164,8 @@ function injectFloatingButton() {
       .piqo-logo-mark {
         display: block;
         flex: 0 0 auto;
-        width: 21px;
-        height: 26px;
+        width: 28px;
+        height: 28px;
       }
       .piqo-onboarding-label {
         max-width: 0;
@@ -1241,11 +1241,7 @@ function injectFloatingButton() {
         </svg>
       </div>
       <button class="piqo-btn-core" id="piqo-main-btn" type="button" aria-label="باز کردن پیکو و مقایسه قیمت" aria-expanded="false">
-        <svg class="piqo-logo-mark" viewBox="0 0 510 626" aria-hidden="true" focusable="false">
-          <path fill="#081011" d="M0 239h145v314a72.5 72.5 0 0 1-145 0z"/>
-          <path fill="#081011" fill-rule="evenodd"
-            d="M0 239a255 239 0 1 0 510 0A255 239 0 1 0 0 239Zm150 0a105 105 0 1 1 210 0 105 105 0 1 1-210 0Z"/>
-        </svg>
+        <svg class="piqo-logo-mark" fill="black" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="68 53 129 126"><path d="M75 166C74 153 70 138 70 122C70 84 98 56 135 56C170 56 195 80 195 111C195 145 168 171 134 171C119 171 114 167 108 167C100 167 92 176 85 176Q76 176 75 166Z"/><path fill="white" d="M91 150C90 141 87 130 87 116C87 87 107 64 136 64C165 64 186 84 186 111C186 134 164 153 139 153C125 153 121 149 115 149C107 149 101 158 96 158Q92 158 91 150Z"/><path d="M124 92A12.2 12.2 0 1 1 120 98C126 102 130 95 124 92ZM155 89A12 12 0 1 1 151 96C157 100 161 92 155 89Z"/></svg>
         <span class="piqo-onboarding-label">ارزون‌ترش هست؟</span>
       </button>
       <div class="piqo-control piqo-grab" id="piqo-grab-right" style="display:none;">

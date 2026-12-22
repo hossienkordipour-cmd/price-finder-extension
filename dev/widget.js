@@ -12,7 +12,6 @@ globalThis.piqoDevWidget = (() => {
     if (dismissed) return;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const scene = preview?.scene;
-    const image = preview?.image ?? chrome.runtime.getURL('sidebar/assets/logo-character.png');
     const font = preview ? '' : chrome.runtime.getURL('sidebar/YekanBakhFaNum-Bold.woff2');
     wrapper.innerHTML = `
       <style>
@@ -70,18 +69,11 @@ globalThis.piqoDevWidget = (() => {
         :host {display:block;width:60px;height:54px;pointer-events:none;font:14px PiqoWidget,Yekan,Tahoma,sans-serif}
         * {box-sizing:border-box}
         .widget{display:block;position:relative;width:100%;height:100%;padding:0;border-radius:27px 0 0 27px;isolation:isolate;-webkit-tap-highlight-color:transparent}
-        .coin,.character,.halo,.spark,.cutout{position:absolute;pointer-events:none}
+        .coin{position:absolute;pointer-events:none}
         .coin{inset:0;display:grid;place-items:center;border-radius:inherit;transform-origin:right center;overflow:hidden;background:radial-gradient(ellipse at 36% 15%,#8dffce 0%,#3dfaa3 32%,#22ef94 65%,#11ce7b 100%);box-shadow:inset 0 1.5px 2px #d9ffedcc,inset 0 -2px 3px #068d5d40,0 0 0 .6px #099b623d,0 3px 4px #005d3e1c,0 8px 17px -5px #0c694650;transition:scale .22s}
-        .coin svg{width:22px;height:27px;fill:#0a1d16;filter:drop-shadow(0 1px .4px #b0ffdfaa)}
-        .reflection{position:absolute;inset:-20%;background:linear-gradient(115deg,transparent 37%,#ffffff90 49%,transparent 60%);transform:translateX(-110%)}
-        .cutout{width:112px;height:124px;bottom:24px;left:-40px;overflow:hidden;z-index:-1}
-        .character{width:83px;left:14px;bottom:-9px;transform-origin:50% 80%;transform:translateY(115px) scale(.45);filter:drop-shadow(0px 3px 3px #11201d26)}
-        .halo{border-radius:inherit;transform-origin:right center;inset:0;border:1.5px solid #22d990;border-right:0;opacity:0;z-index:-2}
-        .spark{width:10px;height:13px;opacity:0;background:#17d688;clip-path:polygon(50% 0,62% 32%,73% 43%,100% 50%,73% 57%,62% 68%,50% 100%,38% 68%,27% 57%,0 50%,27% 43%,38% 32%)}
-        .spark.a{top:-59px;left:-33px}
-        .spark.b{top:-68px;left:-22px;width:6px;height:8px}
+        .coin svg{width:28px;height:28px;transform-origin:50% 70%;filter:drop-shadow(0 1px .4px #b0ffdfaa)}
         .hint{
-          position:absolute;right:calc(100% + 37px);top:-43px;
+          position:absolute;right:calc(100% + 12px);top:50%;transform:translateY(-50%);
           width:max-content;padding:8px 14px;background:#fff;color:#11231c;
           font-size:14px;font-weight:700;line-height:22px;border-radius:14px;
           filter:drop-shadow(0 1px 2px #12281f1c) drop-shadow(0 5px 10px #12281f1a);
@@ -92,13 +84,9 @@ globalThis.piqoDevWidget = (() => {
           transform:rotate(45deg);background:inherit;border-radius:2px
         }
         :host-context(.piqo-left) .widget {border-radius:0 27px 27px 0}
-        :host-context(.piqo-left) :is(.coin,.halo) {transform-origin:left center}
-        :host-context(.piqo-left) .halo {border-left:0;border-right:1.5px solid #22d990}
-        :host-context(.piqo-left) .cutout {left:auto;right:-40px;scale:-1 1}
-        :host-context(.piqo-left) .hint {right:auto;left:calc(100% + 37px);transform-origin:left center}
+        :host-context(.piqo-left) .hint {right:auto;left:calc(100% + 12px);transform-origin:left center}
         :host-context(.piqo-left) .hint::after {right:auto;left:-4px}
-        :host-context(.piqo-left) .spark.a {left:auto;right:-33px}
-        :host-context(.piqo-left) .spark.b {left:auto;right:-22px}
+        :host-context(#piqo-widget-container:is(:hover,:has(:focus-visible))) .hint{visibility:hidden}
         @media(prefers-reduced-motion:no-preference){
           :host-context(#piqo-main-btn:hover) .coin {scale:1.055}
           :host-context(#piqo-main-btn:active) .coin {scale:.94}
@@ -106,57 +94,35 @@ globalThis.piqoDevWidget = (() => {
       </style>
       <span class="widget" aria-hidden="true">
         <span class="hint" dir="rtl">قیمتشو مقایسه کن</span>
-        <span class="halo"></span>
-        <span class="cutout"><img class="character" alt=""></span>
-        <span class="spark a"></span><span class="spark b"></span>
         <span class="coin">
-          <svg viewBox="0 0 510 626" aria-hidden="true">
-            <path d="M0 239h145v314a72.5 72.5 0 0 1-145 0z"/>
-            <path fill-rule="evenodd" d="M0 239a255 239 0 1 0 510 0A255 239 0 1 0 0 239Zm150 0a105 105 0 1 1 210 0 105 105 0 1 1-210 0Z"/>
-          </svg>
-          <span class="reflection"></span>
+          <svg fill="black" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="68 53 129 126"><path d="M75 166C74 153 70 138 70 122C70 84 98 56 135 56C170 56 195 80 195 111C195 145 168 171 134 171C119 171 114 167 108 167C100 167 92 176 85 176Q76 176 75 166Z"/><path fill="white" d="M91 150C90 141 87 130 87 116C87 87 107 64 136 64C165 64 186 84 186 111C186 134 164 153 139 153C125 153 121 149 115 149C107 149 101 158 96 158Q92 158 91 150Z"/><path d="M124 92A12.2 12.2 0 1 1 120 98C126 102 130 95 124 92ZM155 89A12 12 0 1 1 151 96C157 100 161 92 155 89Z"/></svg>
         </span>
       </span>`;
     const element = selector => art.querySelector(selector);
-    element('.character').src = image;
     if (!scene) document.body.appendChild(wrapper);
 
     function stop() {
       art.getAnimations().forEach(animation => animation.cancel());
     }
     wrapper.piqoStopMotion = stop;
+    const face = element('.coin svg');
+    const eyes = face.lastElementChild;
+    button.addEventListener('pointerenter', event => {
+      if (reduced.matches || event.pointerType === 'touch' || event.buttons || eyes.getAnimations().length) return;
+      face.animate({
+        transform: ['none','rotate(-11deg)','rotate(-11deg)','rotate(9deg)','rotate(9deg)','none'],
+        offset: [0,.22,.36,.64,.78,1],
+        easing: 'cubic-bezier(.3,0,.2,1)'
+      }, 900);
+      eyes.animate({
+        transform: ['none','translateX(-13px)','translateX(-13px)','translateX(10px)','translateX(10px)','none'],
+        offset: [0,.18,.36,.60,.78,1],
+        easing: 'cubic-bezier(.3,0,.2,1)'
+      }, 900);
+    });
     function play(speed = 1) {
       stop();
-      const left = wrapper.classList.contains('piqo-left');
-      function tween(selector,frames,duration,delay=0,easing='cubic-bezier(.28,.78,.24,1)'){
-        element(selector).animate(frames,{duration:duration*speed, delay:delay*speed, easing,fill:'backwards'});
-      }
-      tween('.coin',[
-        {transform:left ? 'translateX(-80px)' : 'translateX(80px)',easing:'cubic-bezier(.15,.75,.24,1)'},
-        {transform:'scaleX(1.09)',offset:.52},
-        {transform:'scaleX(.98)',offset:.82},
-        {transform:'none'}
-      ],510,0,'linear');
-      tween('.halo',[{opacity:0,transform:'scale(.86)'},{opacity:.48,offset:.22},{transform:'scale(1.34)',opacity:0}],740,260);
-      tween('.character',[
-        {transform:'translate(6px,115px) rotate(12deg) scale(.56)',easing:'cubic-bezier(.2,.78,.2,1)'},
-        {transform:'translate(-5px,-6px) rotate(-12deg) scale(1)',offset:.125,easing:'ease-in-out'},
-        {transform:'translate(-3px,1px) rotate(-6deg) scale(1)',offset:.20,easing:'ease-in-out'},
-        {transform:'translate(-2px,-2px) rotate(3deg) scale(1)',offset:.48,easing:'ease-in-out'},
-        {transform:'translate(-4px,0px) rotate(-7deg) scale(1)',offset:.84,easing:'ease-in'},
-        {transform:'translate(-4px,-3px) rotate(-8deg) scale(1)',offset:.89,easing:'cubic-bezier(.6,0,.82,.45)'},
-        {transform:'translate(0,115px) rotate(6deg) scale(.45)'}
-      ],3250,310,'linear');
-      tween('.hint',[
-        {opacity:0,transform:'translateX(8px) scale(.85)',easing:'cubic-bezier(.2,.75,.25,1)'},
-        {opacity:1,transform:'none',offset:.10},
-        {opacity:1,transform:'none',offset:.92,easing:'ease-in'},
-        {opacity:0,transform:'translateX(5px) scale(.94)'}
-      ],2450,700,'linear');
-      for (const [selector,delay] of [['.spark.a',590],['.spark.b',735]]){
-        tween(selector,[{opacity:0,transform:'scale(.15) rotate(-35deg)'},{opacity:1,transform:'scale(1.12) rotate(0deg)',offset:.38},{opacity:0,transform:'scale(.3) rotate(40deg)'}],710,delay,'ease-in-out');
-      }
-      tween('.reflection',[{transform:'translateX(-110%)'},{transform:'translateX(110%)'}],560,3250,'ease-in-out');
+      element('.hint').animate([{opacity:1,offset:0},{opacity:1,offset:.92},{opacity:0}],{duration:2800*speed});
     }
 
     // Keep pointer capture on the pressed control, even across the page midpoint.

@@ -971,17 +971,11 @@ body {
 }
 
 /* Character Logo Layout */
-.logo-wrapper {
-  display: flex;
-  align-items: center;
-  gap: 4px; /* Space between character and text logo */
+.primary-logo {
+  fill: black;
+  transform-origin: 50% 75%;
 }
-
-.character-logo {
-  height: 32px;
-  width: auto;
-  object-fit: contain;
-}
+.wink-eye { transform-box: fill-box; transform-origin: center; }
 
 /* Embedded phone viewport: a bottom sheet, independent of desktop iframe width. */
 html.mobile-sheet-root{min-width:0;overscroll-behavior:contain;scroll-padding-top:92px}
