@@ -740,6 +740,25 @@ if (product && product.name) {
     return { outOfStock: true, unavailablePrice };
   }
 
+  function readStorefrontPurchasePrice(host) {
+    const isDigiStyle = host === 'digistyle.com';
+    const selector = isDigiStyle
+      ? 'dds-icon[name="value-toman"]'
+      : '.woocommerce-variation-price .woocommerce-Price-amount bdi';
+    const prices = new Set();
+    for (const element of document.querySelectorAll(selector)) {
+      const amount = isDigiStyle ? element.parentElement?.previousElementSibling : element;
+      if (!amount?.getClientRects().length || amount.closest('del, s, strike, [hidden]')) continue;
+      if (isDigiStyle && !amount.matches('span.text-h4')) continue;
+      if (!isDigiStyle && amount.querySelector('.woocommerce-Price-currencySymbol')?.textContent.trim() !== 'تومان') continue;
+      const style = getComputedStyle(amount);
+      if (style.visibility !== 'visible' || style.textDecorationLine.includes('line-through')) continue;
+      const match = amount.textContent.trim().match(/^([0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬]+)\s*(?:تومان)?$/);
+      if (match) prices.add(parsePriceInTomans(match[1], 'TOMAN'));
+    }
+    return prices.size === 1 ? prices.values().next().value : null;
+  }
+
   function extractGeneric() {
     let name = null;
     let price = null;
@@ -800,7 +819,13 @@ if (product && product.name) {
 
     const unavailableOffer = extractSafirKalaUnavailableOffer();
     if (unavailableOffer) price = null;
-    else if (!price) price = extractVisiblePurchasePrice();
+    else {
+      const host = location.hostname.replace(/^www\./, '');
+      const storefrontProduct = (host === 'digistyle.com' && /^\/product\/\d+(?:[-/]|$)/.test(location.pathname))
+        || (host === 'kalaoma.com' && /^\/product\/km-\d+(?:\/|$)/.test(location.pathname));
+      if (storefrontProduct) price = readStorefrontPurchasePrice(host) ?? extractVisiblePurchasePrice();
+      else if (!price) price = extractVisiblePurchasePrice();
+    }
 
     return { 
       name, 

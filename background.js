@@ -14,7 +14,7 @@ import {
 } from './filters.js';
 import { parsePrice } from './price-utils.js';
 import { digikalaSearchProducts, fetchDigikalaRequest, createDigikalaOfferVerifier, getDigikalaProductId } from './digikala-offer.js';
-import { needsMerchantPriceCheck, verifyDigipayMerchantOffer } from './merchant-price.js';
+import { getDefaultOfferPage, fetchDefaultStoreOffer, needsMerchantPriceCheck, verifyDigipayMerchantOffer } from './merchant-price.js';
 import { getTabStateKey, TabSearchRegistry, getPageKey } from './tab-state.js';
 import {
   beginApiRequest,
@@ -246,13 +246,21 @@ function attachHistoryAffiliateLinks(results) {
     let changed = false;
     for (const offer of Array.isArray(results) ? results : []) {
       try {
-        const tracking = new URL(offer.originalAffiliateUrl || offer.url);
-        if (tracking.protocol !== 'https:' || tracking.hostname !== 'publisher.affilio.ir' || tracking.username || tracking.password) continue;
-        const destination = getHistoryUrl(offer.sourceUrl || tracking.searchParams.get('p'));
+        const affiliateUrl = offer.originalAffiliateUrl || offer.url;
+        const tracking = new URL(affiliateUrl);
+        if (tracking.origin !== 'https://publisher.affilio.ir' || tracking.pathname !== '/click'
+          || tracking.username || tracking.password
+          || !(tracking.searchParams.get('utm_signature') || tracking.searchParams.get('signature'))) continue;
+        const destination = getHistoryUrl(tracking.searchParams.get('p'));
         if (!destination) continue;
+        const dkp = getDigikalaProductId({ url: destination });
+        const sameProduct = value => dkp
+          ? getDigikalaProductId({ url: value }) === dkp
+          : getHistoryUrl(value) === destination;
+        if (offer.sourceUrl && !sameProduct(offer.sourceUrl)) continue;
         for (const entry of list) {
-          if (getHistoryUrl(entry.url) !== destination || entry.affiliateUrl === tracking.href) continue;
-          entry.affiliateUrl = tracking.href;
+          if (!sameProduct(entry.url) || entry.affiliateUrl === affiliateUrl) continue;
+          entry.affiliateUrl = affiliateUrl;
           changed = true;
         }
       } catch { /* Missing or malformed affiliate links retain the direct URL. */ }
@@ -930,12 +938,11 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
 
     results.forEach(result => {
       const item = { ...result };
-      if (item.store === "دیجی کالا") item.store = "دیجی‌کالا";
       if (item.store === "اسنپ شاپ") item.store = "اسنپ‌شاپ";
 
-      const isDigikala = item.store === 'دیجی‌کالا';
-      const dkp = isDigikala ? getDigikalaProductId(item) : null;
-      if (isDigikala) {
+      const dkp = getDigikalaProductId(item);
+      if (dkp) {
+        item.store = 'دیجی‌کالا';
         const affiliateUrl = affiliateByDkp.get(dkp);
         if (item.source === 'affilio' && (!item.priceVerified || !affiliateUrl)) return;
         if (/torob\.com|emalls\.ir/.test(item.url)) return;
@@ -964,13 +971,15 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
   };
 
   const collectLink = offer => {
-    if (!offer.isAffiliate || !['دیجی کالا', 'دیجی‌کالا'].includes(offer.store)) return;
+    if (!offer.isAffiliate) return;
     try {
       const tracking = new URL(offer.url);
-      if (tracking.origin !== 'https://publisher.affilio.ir' || tracking.username || tracking.password) return;
-      const id = getDigikalaProductId({url: tracking.searchParams.get('p')});
-      const listedId = getDigikalaProductId({url: offer.sourceUrl});
-      if (id && (!listedId || listedId === id)) affiliateByDkp.set(id, offer.url);
+      if (tracking.origin !== 'https://publisher.affilio.ir' || tracking.pathname !== '/click'
+        || tracking.username || tracking.password
+        || !(tracking.searchParams.get('utm_signature') || tracking.searchParams.get('signature'))) return;
+      const id = getDigikalaProductId({ url: tracking.searchParams.get('p') });
+      const listedId = getDigikalaProductId({ url: offer.sourceUrl });
+      if (id && (!offer.sourceUrl || listedId === id)) affiliateByDkp.set(id, offer.url);
     } catch { /* An invalid tracking link cannot be attached. */ }
   };
   const tvRetries = exactTvModel ? new Map([
@@ -1001,13 +1010,35 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
       rejection_counts: mergeCounts(first.rejection_counts, event.rejection_counts),
     });
   };
+  const defaultOfferChecks = new Map();
+  const defaultOfferCounts = new Map();
+  async function checkStoreDefault(offer) {
+    if (typeof getDefaultOfferPage !== 'function') return offer;
+    const page = getDefaultOfferPage(offer.url) || (offer.isAffiliate && getDefaultOfferPage(offer.sourceUrl));
+    if (!page || offer.availability === false || !assessProductMatch(product.name, offer.name).accepted) return offer;
+    const key = page.site + '/' + page.id;
+    if (!defaultOfferChecks.has(key)) {
+      const count = defaultOfferCounts.get(page.site) || 0;
+      if (count >= 4) return { ...offer, price: null };
+      defaultOfferCounts.set(page.site, count + 1);
+      const fetchPage = trace ? diagnosticFetch(fetchWithTimeout, trace) : fetchWithTimeout;
+      defaultOfferChecks.set(key, fetchDefaultStoreOffer(page, fetchPage));
+    }
+    const price = await defaultOfferChecks.get(key);
+    if (price === null) return { ...offer, price: null };
+    return {
+      ...offer, price, originalPrice: price, discount: 0, priceVerified: true,
+      priceSource: 'merchant-default-offer', priceCheckedAt: Date.now(),
+    };
+  }
+
   const processSource = req =>
     req.p.then(async res => {
       logApiResults(req.name, res.length);
       if (req.source === 'affilio') {
         res.forEach(collectLink);
       }
-      const checked = await Promise.all(res.map(offer => verifyDigikalaOffer(offer, req.name)));
+      const checked = await Promise.all(res.map(async offer => checkStoreDefault(await verifyDigikalaOffer(offer, req.name))));
       const rejected = {};
       const rejectionCounts = {};
       const reject = (reason, reportReason = reason) => {
@@ -1039,16 +1070,29 @@ async function searchPricesFromStores(product, onProgress, trace = null) {
       .map(req => processSource({ ...req, p: tvRetries.get(req.source)() })));
   }
   for (const event of tvSources.values()) trace?.source(event);
-  // Resolve missing links across all sources without importing unrelated listings.
+  // The affiliate index often only finds a listing by its model code.
+  // Search for links to existing cards without importing other offers.
   const tried = new Set([searchName, fullName, rawPrefix, exactTvModel]);
-  const titles = allValidResults.filter(item => {
+  const missingLinks = allValidResults.filter(item => {
     const id = getDigikalaProductId(item);
-    return id && !affiliateByDkp.has(id) && item.name && !tried.has(item.name);
-  }).map(item => item.name);
-  await Promise.allSettled([...new Set(titles)].slice(0, 8).map(async title => {
-    const offers = await searchPiqoApi(title, trace, 5000);
-    offers.forEach(collectLink);
-  }));
+    return id && !affiliateByDkp.has(id) && item.name;
+  });
+  const affiliateModelQuery = name => {
+    const model = name.match(/(?:^|\s)مدل\s+([A-Za-z0-9][A-Za-z0-9_-]*(?:[ \t]+[A-Za-z0-9][A-Za-z0-9_-]*)*)/u)?.[1];
+    return model && /[a-z]/i.test(model) && /\d/.test(model) ? model : null;
+  };
+  const lookupLinks = async candidates => {
+    const queries = [...new Set(candidates)].filter(query => query && !tried.has(query)).slice(0, 8);
+    await Promise.allSettled(queries.map(async query => {
+      tried.add(query);
+      const offers = await searchPiqoApi(query, trace, 5000);
+      offers.forEach(collectLink);
+    }));
+  };
+  await lookupLinks(missingLinks.map(item => affiliateModelQuery(item.name)));
+  await lookupLinks(missingLinks
+    .filter(item => !affiliateByDkp.has(getDigikalaProductId(item)))
+    .map(item => item.name));
   affiliateLinksPending = false;
   return sortAndDedupe(allValidResults);
 }
@@ -1823,7 +1867,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
                          tab.url.startsWith('https://chromewebstore.google.com');
                          
     if (isRestricted) {
-      chrome.action.setPopup({ tabId: tabId, popup: "sidebar/sidebar.html" });
+      chrome.action.setPopup({ tabId: tabId, popup: "sidebar/sidebar.html?presentation=popup" });
     } else {
       chrome.action.setPopup({ tabId: tabId, popup: "" });
     }
@@ -1839,7 +1883,7 @@ chrome.tabs.onActivated.addListener(activeInfo => {
                            tab.url.startsWith('https://chrome.google.com/webstore') ||
                            tab.url.startsWith('https://chromewebstore.google.com');
       if (isRestricted) {
-        chrome.action.setPopup({ tabId: tab.id, popup: "sidebar/sidebar.html" });
+        chrome.action.setPopup({ tabId: tab.id, popup: "sidebar/sidebar.html?presentation=popup" });
       } else {
         chrome.action.setPopup({ tabId: tab.id, popup: "" });
       }

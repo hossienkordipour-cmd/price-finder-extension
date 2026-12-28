@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import * as stateTools from '../tab-state.js';
+import { getDigikalaProductId } from '../digikala-offer.js';
 
 const source = await readFile(new URL('../background.js', import.meta.url), 'utf8');
 const storage = {};
@@ -14,7 +15,7 @@ const local = {
   async remove(keys) { for (const key of Array.isArray(keys) ? keys : [keys]) delete storage[key]; },
 };
 const context = vm.createContext({console, Date: FixedDate, URL, setTimeout, clearTimeout, AbortController,
-  ...stateTools, normalizeProductText: value => value.toLowerCase().trim(), SearchResultCache: class {},
+  ...stateTools, getDigikalaProductId, normalizeProductText: value => value.toLowerCase().trim(), SearchResultCache: class {},
   chrome: {storage: {local}, action: {onClicked: {addListener() {}}},
     runtime: {onInstalled: {addListener() {}}, onMessage: {addListener(fn) {listeners.message = fn;}}, sendMessage() {return Promise.resolve();}},
     tabs: {onRemoved: {addListener(fn) {listeners.removed = fn;}}, onUpdated: {addListener() {}}, onActivated: {addListener() {}}}},
@@ -92,3 +93,10 @@ assert.equal(new Set(history().map(item => item.url)).size, 10);
 const response = await message({type: 'GET_RECENT_HISTORY'});
 assert.equal(response.history.length, 10);
 console.log('Recent history: explicit opens, cached/late products, navigation, metadata, deduplication, clear and concurrent tabs passed');
+
+const canonicalDigi = 'https://www.digikala.com/product/dkp-2286378/';
+const slugDigi = canonicalDigi + 'فلاسک-بیتا/?variant_id=84246102';
+const historyTracking = 'https://publisher.affilio.ir/click?utm_signature=fixture&p=' + encodeURIComponent(canonicalDigi);
+await call('saveToRecentHistory', product(3, { sourceUrl: slugDigi }));
+await call('attachHistoryAffiliateLinks', [{ sourceUrl: canonicalDigi, url: historyTracking }]);
+assert.equal(history()[0].affiliateUrl, historyTracking, 'History matches DigiKala DKP across slug and variant URL differences');

@@ -28,6 +28,10 @@ const html = context.generateCardHtml(offer);
 assert.ok(!html.includes('پارس رایانه نو') && !html.includes('گارانتی 18 ماهه'), 'Seller details stay internal, not card descriptions');
 assert.ok(html.includes('دیجی‌کالا') && html.includes('هواپز فیلیپس NA230'));
 assert.match(html, /۱۸٪ ارزان تر/);
+const signed = 'https://publisher.affilio.ir/click?utm_signature=fixture&p=' + encodeURIComponent(candidate.url);
+const linked = context.generateCardHtml({ ...offer, url: candidate.url, originalAffiliateUrl: signed, isAffiliate: true, isMerged: true });
+assert.ok(linked.includes(`href="${signed.replaceAll('&', '&amp;')}"`), 'The card keeps the original signed query intact');
+assert.ok(html.includes(`href="${candidate.url}"`), 'Direct link remains available when no affiliate link exists');
 assert.match(context.generateCardHtml({ ...offer, suppressSavings: true }), /۱۸٪ ارزان تر/, 'Cached offers still show savings');
 for (const price of [null, 0, 30_000_000, 31_000_000]) {
   assert.doesNotMatch(context.generateCardHtml({ ...offer, price }), /ارزان تر/);

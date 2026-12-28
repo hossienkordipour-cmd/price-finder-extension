@@ -2,8 +2,7 @@
 // The host viewport, not this 380px iframe's width, decides sheet presentation.
 const sheetHandle = document.getElementById('sheet-handle');
 const headerSymbol = document.querySelector('.primary-logo');
-let lastWinkOpening;
-function winkHeader(delay = 0) {
+function winkHeader() {
   if (!headerSymbol || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   headerSymbol.getAnimations({subtree:true}).forEach(animation => animation.cancel());
   headerSymbol.animate([
@@ -11,30 +10,27 @@ function winkHeader(delay = 0) {
     {transform:'translate(-1px,-2px) rotate(-13deg) scale(1.12)',offset:.32},
     {transform:'translate(-1px,-1px) rotate(-9deg) scale(1.09)',offset:.62},
     {transform:'rotate(2deg) scale(.98)',offset:.86}, {transform:'none'}
-  ].map(frame => ({...frame,easing:'cubic-bezier(.33,0,.25,1)'})), {duration:780,delay});
+  ].map(frame => ({...frame,easing:'cubic-bezier(.33,0,.25,1)'})), {duration:780});
   headerSymbol.querySelector('.wink-eye').animate([
     {transform:'none'}, {transform:'scale(1.12,.15)',offset:.38},
     {transform:'scale(1.12,.15)',offset:.58}, {transform:'none'}
-  ], {duration:195,delay:delay+265,easing:'ease-in-out'});
+  ], {duration:195,delay:265,easing:'ease-in-out'});
 }
 headerSymbol?.addEventListener('pointerenter', event => {
   if (event.pointerType === 'mouse') winkHeader();
 });
-if (window.parent === window) winkHeader(250);
 function applyPiqoPanelLayout(mobile, expanded = false) {
   document.body.classList.toggle('mobile-sheet',mobile);
   document.documentElement.classList.toggle('mobile-sheet-root',mobile);
   sheetHandle?.setAttribute('aria-expanded',String(expanded));
   sheetHandle?.setAttribute('aria-label',expanded ? 'کوچک‌کردن پنل پیکو' : 'بزرگ‌کردن پنل پیکو');
 }
-applyPiqoPanelLayout(window.parent !== window && new URLSearchParams(location.search).get('presentation') === 'sheet');
+const presentation = new URLSearchParams(location.search).get('presentation');
+document.body.classList.toggle('toolbar-popup', window.parent === window && presentation === 'popup');
+applyPiqoPanelLayout(window.parent !== window && presentation === 'sheet');
 window.addEventListener('message',event=>{
   if (event.source !== window.parent || event.data?.type !== 'PIQO_PANEL_LAYOUT' || typeof event.data.mobile !== 'boolean') return;
   applyPiqoPanelLayout(event.data.mobile,Boolean(event.data.expanded));
-  if (event.data.open && event.data.opening && event.data.opening !== lastWinkOpening) {
-    lastWinkOpening = event.data.opening;
-    winkHeader(250);
-  }
 });
 sheetHandle?.addEventListener('click',()=>window.parent.postMessage('TOGGLE_PIQO_SHEET','*'));
 let sheetDrag = null;
@@ -446,7 +442,9 @@ function generateCardHtml(item, isBase = false) {
   const storeText = item.condition === "used" ? `${item.store} - کارکرده` : item.store;
 
   const tag = isBase ? 'div' : 'a';
-  const finalUrl = getAffiliateUrl(item.store || item.source, item.url);
+  const signedUrl = item.store === 'دیجی‌کالا' && item.isMerged && item.isAffiliate ? item.originalAffiliateUrl : null;
+  const finalUrl = (signedUrl || getAffiliateUrl(item.store || item.source, item.url))
+    .replaceAll('&', '&amp;').replaceAll('"', '&quot;');
   const source = /^[a-z]+$/.test(item.source || '') ? item.source : '';
   const tagAttrs = isBase ? '' : `href="${finalUrl}" target="_blank" data-source="${source}"`;
   return `

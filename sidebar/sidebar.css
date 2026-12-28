@@ -4,6 +4,7 @@
 @font-face { font-family: 'Yekan Bakh'; src: url('YekanBakhFaNum-ExtraBold.woff2') format('woff2'); font-weight: 800; }
 
 :root {
+  --panel-width: 380px;
   --bg-color: #F7F7F7;
   --card-bg: #FFFFFF;
   --text-dark: #111827;
@@ -31,8 +32,12 @@ body {
   color: var(--text-dark);
   padding: 16px;
   direction: rtl;
-  min-width: 380px;
+  min-width: var(--panel-width);
   min-height: 500px;
+}
+
+body.toolbar-popup {
+  width: var(--panel-width);
 }
 
 .hidden {

@@ -43,7 +43,7 @@ const finished = context.searchPricesFromStores({name}, items => {
 await started;
 assert.ok(partialResults.every(items => !items.some(item => item.store === 'دیجی‌کالا')));
 releaseAffiliate([
-  { name: 'نام ناهماهنگ افیلیو', store: 'دیجی کالا', price: 1, url: signed,
+  { name: 'نام ناهماهنگ افیلیو', store: 'Digikala', price: 1, url: signed,
     sourceUrl: url, source: 'affilio', availability: true, isAffiliate: true },
   { name, store: 'دیجی کالا', price: 1, url: signed.replace('21372366', '11111111'),
     sourceUrl: url, source: 'affilio', availability: true, isAffiliate: true },
@@ -57,7 +57,7 @@ console.log('Exact affiliate destination survives rejected listing metadata and 
 
 const phoneName = 'تلفن رومیزی آلکاتل مدل ORIGIN POP VOICE';
 const phoneUrl = 'https://www.digikala.com/product/dkp-11411577/';
-const phoneAffiliate = 'https://publisher.affilio.ir/click?p=' + encodeURIComponent(phoneUrl);
+const phoneAffiliate = 'https://publisher.affilio.ir/click?utm_signature=fixture&p=' + encodeURIComponent(phoneUrl);
 const queries = [];
 context.searchDigikala = async () => [{name: phoneName, store: 'دیجی‌کالا',
   price: 13_900_000, url: phoneUrl, availability: true,
@@ -74,3 +74,35 @@ const phone = await context.searchPricesFromStores({name: phoneName, source: 'te
 assert.equal(queries.filter(query => query === 'ORIGIN POP VOICE').length, 1);
 assert.equal(phone.find(result => result.store === 'دیجی‌کالا')?.url, phoneAffiliate);
 console.log('Multi-word model fallback finds the phone link from a different store page');
+
+const watchName = 'ساعت مچی عقربه‌ای کوارتز مردانه اسکمی مدل 9361 SIBK';
+const related = [
+  ['16858446', '2328 TRBK'],
+  ['23140240', '9361BKGD'],
+  ['23141248', '9361TGDBK'],
+  ['22030493', '2084 SIBK'],
+  ['8995531', '9262 SIBK'],
+].map(([id, model]) => ({
+  id, model, name: 'ساعت مچی عقربه‌ای مردانه اسکمی مدل ' + model, store: 'دیجی‌کالا',
+  url: `https://www.digikala.com/product/dkp-${id}/`, price: 3_320_000, availability: true,
+  priceVerified: true, priceSource: 'digikala-product-api', variantId: 12,
+}));
+context.assessProductMatch = () => ({ accepted: true, score: 1 });
+context.searchDigikala = async () => related;
+const recoveredQueries = [];
+context.searchPiqoApi = async query => {
+  recoveredQueries.push(query);
+  const item = related.find(offer => offer.model === query);
+  if (!item || query === '9262 SIBK') return [];
+  return [{ ...item, source: 'affilio', isAffiliate: true, sourceUrl: item.url,
+    url: 'https://publisher.affilio.ir/click?utm_signature=fixture&p=' + encodeURIComponent(item.url) }];
+};
+const watchResults = await context.searchPricesFromStores({ name: watchName });
+for (const item of related) {
+  assert.ok(recoveredQueries.includes(item.model), 'Search each suggested card by exact model');
+  const offer = watchResults.find(offer => getDigikalaProductId(offer) === item.id);
+  assert.ok(offer);
+  assert.equal(offer.price, item.price);
+  assert.equal(new URL(offer.url).hostname, item.model === '9262 SIBK' ? 'www.digikala.com' : 'publisher.affilio.ir');
+}
+console.log('Suggested watch cards recover matching affiliate links by model; missing links remain direct');
