@@ -18,7 +18,8 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const productionMonitoring=process.argv.includes('--production-monitoring');
 const archive=process.argv.find(arg=>arg.startsWith('--archive='))?.slice('--archive='.length);
 if(productionMonitoring && !process.argv.includes('--live')) throw new Error('Production monitoring requires a real --live product; fixtures are local only.');
-if(archive && process.argv.includes('--live')) throw new Error('Archive tests use offline fixtures only.');
+const archiveFixture = archive && !productionMonitoring;
+if(archiveFixture && process.argv.includes('--live')) throw new Error('Live archive tests require explicit --production-monitoring.');
 const productUrl=process.argv.find(arg=>arg.startsWith('--product-url='))?.slice('--product-url='.length) || 'https://www.digikala.com/product/dkp-141244/';
 if(!/^https:\/\/www\.digikala\.com\/product\/dkp-\d+\/$/.test(productUrl)) throw new Error('Use a public Digikala product URL without credentials or tracking.');
 const initialOnly=process.argv.includes('--initial-only');
@@ -62,11 +63,11 @@ let browser;
 try {
   browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     headless:true,pipe:true,protocolTimeout:20000,enableExtensions:true,
-    args:['--enable-unsafe-extension-debugging',...(archive?['--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']:[])],
+    args:['--enable-unsafe-extension-debugging',...(archiveFixture?['--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']:[])],
     userDataDir:path.join(scratch,'profile')});
   const extensionId=await browser.installExtension(extension);
   console.log('PASS: extension installed in a disposable Chrome profile', extensionId);
-  if(archive) {
+  if(archiveFixture) {
     const worker=await browser.waitForTarget(target=>target.type()==='service_worker' && target.url().startsWith(`chrome-extension://${extensionId}/`));
     await browser.waitForTarget(target=>target.type()==='page' && target.url()==='https://piqoo.ir/install-extension', {timeout:15000});
     const session=await worker.createCDPSession();
@@ -99,6 +100,9 @@ try {
     const network=await workerTarget.createCDPSession();
     const pending=new Map();
     await network.send('Network.enable');
+    network.on('Network.responseReceived', ({response}) => {
+      if (response.url === 'https://api.piqoo.ir/v1/diagnostics/events') console.log('PRODUCTION: diagnostics response', response.status);
+    });
     network.on('Network.requestWillBeSent',event=>{
       if(event.request.url==='https://api.piqoo.ir/v1/price-observations' && event.request.method==='POST') {
         pending.set(event.requestId,{payload:event.request.postData});
@@ -179,7 +183,7 @@ try {
   }
   assert.equal(observations[0]?.outcome,'success',JSON.stringify(observations));
   console.log('PASS: open visible panel sends a valid price observation',JSON.stringify(observations[0]));
-  if(archive) {
+  if(archiveFixture) {
     const waitForEvent = async name => {
       const deadline=Date.now()+15000;
       while(!analytics.some(event=>event.event_name===name) && Date.now()<deadline) await new Promise(resolve=>setTimeout(resolve,200));
@@ -246,14 +250,11 @@ try {
     await panel.waitForFunction(()=>!document.querySelector('#current-product .card-price'));
     console.log('PASS: an unavailable selected offer hides its price despite other seller prices');
   }
-  if(archive) {
+  if(archiveFixture) {
     await panel.locator('::-p-aria([name="راهنما و سابقه"][role="button"])').click();
-    await Promise.all([
-      browser.waitForTarget(target=>target.type()==='page' && target.url()==='https://piqoo.ir/contact',{timeout:10000}),
-      panel.locator('::-p-aria([name="ارتباط با پشتیبانی"][role="link"])').click()
-    ]);
-    await page.bringToFront();
-    console.log('PASS: packaged support link opens the contact URL in a new tab');
+    const supportLink = await panel.waitForSelector('::-p-aria([name="ارتباط با پشتیبانی"][role="link"])', {visible: true});
+    assert.equal(await supportLink.evaluate(link => link.getAttribute('href')), 'mailto:hossienkordipour@gmail.com');
+    console.log('PASS: packaged support link points to the support mailbox');
   }
   await page.screenshot({path:path.join(scratch,'panel.png')});
   console.log('Evidence:',path.join(scratch,'panel.png'));

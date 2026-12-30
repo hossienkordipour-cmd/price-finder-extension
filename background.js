@@ -29,19 +29,33 @@ import { SearchResultCache } from './search-cache.js';
 
 import { PIQO_API_BASE_URL, PIQO_MONITORING_BASE_URL, parsePiqoApiResponse, parsePiqoDivarResponse } from './piqo-api-client.js';
 
-const diagnostics = typeof createDiagnostics === 'function' ? createDiagnostics({ storage: chrome.storage.local,
+// An unpacked DEV installation keeps its storage when switching builds.
+// Never replay locally queued test data against the production API.
+const monitorStorage = PIQO_MONITORING_BASE_URL === 'https://api.piqoo.ir' &&
+  chrome.runtime.getManifest().version_name?.endsWith('-dev') ? {
+    async get(key) {
+      const scoped = 'onlineDev:' + key;
+      return { [key]: (await chrome.storage.local.get(scoped))[scoped] };
+    },
+    set(values) {
+      return chrome.storage.local.set(Object.fromEntries(
+        Object.entries(values).map(([key, value]) => ['onlineDev:' + key, value])
+      ));
+    }
+  } : chrome.storage.local;
+const diagnostics = typeof createDiagnostics === 'function' ? createDiagnostics({ storage: monitorStorage,
   buildChannel: chrome.runtime.getManifest().version_name?.endsWith('-dev') ? 'dev' : 'release',
   includeRejectionCounts: PIQO_MONITORING_BASE_URL === 'http://127.0.0.1:3000',
   version: chrome.runtime.getManifest().version, endpoint: PIQO_MONITORING_BASE_URL + '/v1/diagnostics/events' }) : null;
-const productAnalytics = typeof createDiagnostics === 'function' ? createDiagnostics({ storage: chrome.storage.local,
+const productAnalytics = typeof createDiagnostics === 'function' ? createDiagnostics({ storage: monitorStorage,
   version: chrome.runtime.getManifest().version, storageKey: 'piqoProductAnalyticsV1',
   endpoint: PIQO_MONITORING_BASE_URL + '/v1/product-analytics/events' }) : null;
-const survey = typeof createSurvey === 'function' ? createSurvey({ storage: chrome.storage.local,
+const survey = typeof createSurvey === 'function' ? createSurvey({ storage: monitorStorage,
   version: chrome.runtime.getManifest().version, endpoint: PIQO_MONITORING_BASE_URL + '/v1/surveys' }) : null;
-const priceReporter=typeof createPriceReporter==='function'?createPriceReporter({storage:chrome.storage.local,version:chrome.runtime.getManifest().version,buildChannel:chrome.runtime.getManifest().version_name?.endsWith('-dev')?'dev':'release',endpoint:PIQO_MONITORING_BASE_URL+'/v1/price-reports'}):null;
+const priceReporter=typeof createPriceReporter==='function'?createPriceReporter({storage:monitorStorage,version:chrome.runtime.getManifest().version,buildChannel:chrome.runtime.getManifest().version_name?.endsWith('-dev')?'dev':'release',endpoint:PIQO_MONITORING_BASE_URL+'/v1/price-reports'}):null;
 const activeTraces = new Map();
 const resultReports = typeof createMonitoringQueue === 'function' ? createMonitoringQueue({
-  storage: chrome.storage.local, endpoint: PIQO_MONITORING_BASE_URL + '/v1/result-reports',
+  storage: monitorStorage, endpoint: PIQO_MONITORING_BASE_URL + '/v1/result-reports',
   key: 'piqoResultReportsV1', idField: 'search_id', payloadField: 'reports', batchSize: 5,
 }) : null;
 
@@ -58,7 +72,7 @@ function queueResultReport(product, trace, count, failed = false) {
     await resultReports.flush();
   }).catch(() => { /* Reporting must not interrupt search. */ });
 }
-const priceReports = typeof createPriceReports === 'function' ? createPriceReports({storage:chrome.storage.local,
+const priceReports = typeof createPriceReports === 'function' ? createPriceReports({storage:monitorStorage,
   endpoint:PIQO_MONITORING_BASE_URL+'/v1/price-observations'}) : null;
 const usage = typeof createUsageTracker === 'function' && chrome.storage.session ? createUsageTracker({
   storage:chrome.storage.session,version:chrome.runtime.getManifest().version,

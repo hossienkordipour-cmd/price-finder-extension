@@ -1,4 +1,4 @@
-// Run after npm run build:dev. Uses a fresh browser profile and a local product fixture.
+// Run after npm run build:dev:local. Uses a fresh browser profile and a local product fixture.
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as wait} from 'node:timers/promises';

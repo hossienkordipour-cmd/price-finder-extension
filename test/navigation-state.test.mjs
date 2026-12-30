@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import * as stateTools from '../tab-state.js';
+import { PIQO_MONITORING_BASE_URL } from '../piqo-api-client.js';
 const source=await readFile(new URL('../background.js',import.meta.url),'utf8');
 const old={name:'کیسه فریزر',source:'etkala',sourceUrl:'https://etkala.ir/products/1/',price:157500};
 const next={name:'مرغ',source:'etkala',sourceUrl:'https://etkala.ir/products/2/',price:873000};
 const storage={'tabState:1':{currentProduct:old,productKey:'etkala|'+old.sourceUrl+'|'+old.name,requestId:42,searchResults:[old]}};
 const events=[],pending=[],listeners={};
 const registry=process.argv.includes('--without-fix')?class extends stateTools.TabSearchRegistry {begin(id){return super.begin(id,0)}}:stateTools.TabSearchRegistry;
-const ctx=vm.createContext({console,Date,URL,setTimeout,clearTimeout,AbortController,...stateTools,TabSearchRegistry:registry,normalizeProductText:v=>v,SearchResultCache:class{},chrome:{
-  runtime:{onInstalled:{addListener(){}},onMessage:{addListener(fn){listeners.message=fn}},sendMessage(m){events.push(m);return Promise.resolve()}},action:{onClicked:{addListener(){}},setPopup(){}},
+const ctx=vm.createContext({console,Date,URL,setTimeout,clearTimeout,AbortController,...stateTools,PIQO_MONITORING_BASE_URL,TabSearchRegistry:registry,normalizeProductText:v=>v,SearchResultCache:class{},chrome:{
+  runtime:{getManifest(){return {version:'1.1.1'}},onInstalled:{addListener(){}},onMessage:{addListener(fn){listeners.message=fn}},sendMessage(m){events.push(m);return Promise.resolve()}},action:{onClicked:{addListener(){}},setPopup(){}},
   tabs:{onRemoved:{addListener(){}},onUpdated:{addListener(fn){listeners.updated=fn}},onActivated:{addListener(){}}},storage:{local:{async get(keys){return Object.fromEntries(keys.map(k=>[k,storage[k]]))},async set(v){Object.assign(storage,v)}}}}});
 vm.runInContext(source.replace(/import\s+[\s\S]*?\s+from\s+['"][^'"]+['"];?/g,''),ctx);
 ctx.old=old;ctx.next=next;ctx.pending=pending;

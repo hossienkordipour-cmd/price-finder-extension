@@ -3,6 +3,7 @@ import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import * as stateTools from '../tab-state.js';
 import { getDigikalaProductId } from '../digikala-offer.js';
+import { PIQO_MONITORING_BASE_URL } from '../piqo-api-client.js';
 
 const source = await readFile(new URL('../background.js', import.meta.url), 'utf8');
 const storage = {};
@@ -15,9 +16,9 @@ const local = {
   async remove(keys) { for (const key of Array.isArray(keys) ? keys : [keys]) delete storage[key]; },
 };
 const context = vm.createContext({console, Date: FixedDate, URL, setTimeout, clearTimeout, AbortController,
-  ...stateTools, getDigikalaProductId, normalizeProductText: value => value.toLowerCase().trim(), SearchResultCache: class {},
+  ...stateTools, PIQO_MONITORING_BASE_URL, getDigikalaProductId, normalizeProductText: value => value.toLowerCase().trim(), SearchResultCache: class {},
   chrome: {storage: {local}, action: {onClicked: {addListener() {}}},
-    runtime: {onInstalled: {addListener() {}}, onMessage: {addListener(fn) {listeners.message = fn;}}, sendMessage() {return Promise.resolve();}},
+    runtime: {getManifest() {return {version: '1.1.1'};}, onInstalled: {addListener() {}}, onMessage: {addListener(fn) {listeners.message = fn;}}, sendMessage() {return Promise.resolve();}},
     tabs: {onRemoved: {addListener(fn) {listeners.removed = fn;}}, onUpdated: {addListener() {}}, onActivated: {addListener() {}}}},
 });
 vm.runInContext(source.replace(/import\s+[\s\S]*?\s+from\s+['"][^'"]+['"];?/g, ''), context);

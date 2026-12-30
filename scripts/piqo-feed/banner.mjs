@@ -7,7 +7,7 @@ if(!/^[a-z0-9-]+$/.test(id)) throw Error('Use store-id and display name')
 const local=s=>new URL(s,import.meta.url)
 const data=s=>readFileSync(local(s)).toString('base64')
 const logo=data('banners/piqo-wordmark.svg')
-const ext=['basalam','tapsifood','janome'].includes(id)?'webp':['tavazo','maktabkhooneh','snapptrip','snapp','filimo','taaghche','netafraz','digikalajet','dartil','snapppay','ipooshstore','rojashop','parspack','asanpardakht','snappshop','digistyle'].includes(id)?'png':'svg'
+const ext=['kermany','basalam','tapsifood','janome'].includes(id)?'webp':['atawich','namava','achareh','masterkala','hyperstar','tavazo','maktabkhooneh','snapptrip','snapp','filimo','taaghche','netafraz','digikalajet','dartil','snapppay','ipooshstore','rojashop','parspack','asanpardakht','snappshop','digistyle'].includes(id)?'png':'svg'
 const storeLogo=Object.hasOwn(themes,id)?data('banners/'+id+'.'+ext):null
 const font=data('../../azno-shop/public/fonts/Ravi-ExtraBold.ttf')
 const theme=themes[id]

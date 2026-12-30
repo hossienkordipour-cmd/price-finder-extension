@@ -52,7 +52,7 @@ node scripts/dev-store-search.mjs
 **۳. ساخت و تست** در ریشهٔ افزونه
 
 ```powershell
-npm run build:dev
+npm run build:dev:local
 node test/digikala-offer-source.test.mjs
 node test/digikala-all-sources.test.mjs
 node test/emalls-masterkala.test.mjs
